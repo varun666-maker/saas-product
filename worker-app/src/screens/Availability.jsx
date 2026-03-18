@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Switch } from 'react-native';
-import { Text, Surface } from 'react-native-paper';
-import { Clock, MapPin, Target, Wrench, Zap, Monitor, Hammer, Paintbrush, Wind, Bug } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Switch, Dimensions } from 'react-native';
+import { Text, Surface, Divider } from 'react-native-paper';
+import { Clock, MapPin, Target, Wrench, Zap, Monitor, Hammer, Paintbrush, Wind, Bug, ShieldCheck, ChevronRight, Bell, Calendar } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { SERVICE_CATEGORIES } from '../data/mockData';
+
+const { width } = Dimensions.get('window');
 
 const ICONS = {
   'Plumbing': Wrench,
@@ -30,99 +32,111 @@ export default function Availability() {
 
   return (
     <Layout>
-      <Header title="Availability" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <Header title="Operational Controls" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        {/* Online Toggle */}
-        <Surface style={styles.statusCard} elevation={1}>
-          <View style={styles.statusInfo}>
-            <Text style={styles.statusTitle}>Go Online</Text>
-            <View style={styles.statusSubtitleRow}>
-              {isOnline ? (
-                <>
-                  <View style={[styles.statusDot, styles.dotOnline]} />
-                  <Text style={styles.statusSubtitle}>You are receiving jobs</Text>
-                </>
-              ) : (
-                <>
-                  <View style={[styles.statusDot, styles.dotOffline]} />
-                  <Text style={styles.statusSubtitle}>You are offline</Text>
-                </>
-              )}
+        {/* Status Hero */}
+        <Surface style={[styles.statusHero, isOnline ? styles.heroOnline : styles.heroOffline]} elevation={6}>
+          <View style={styles.heroGlow} />
+          <View style={styles.statusHeader}>
+            <View style={styles.statusLabelGroup}>
+              <View style={[styles.statusPulse, { backgroundColor: isOnline ? '#10B981' : '#EF4444' }]} />
+              <Text style={styles.statusHeroLabel}>{isOnline ? 'ACCEPTING JOBS' : 'OFF DUTY'}</Text>
             </View>
+            <Switch 
+              value={isOnline} 
+              onValueChange={setIsOnline} 
+              trackColor={{ false: 'rgba(255,255,255,0.1)', true: '#10B981' }}
+              thumbColor="#FFF"
+            />
           </View>
-          <Switch 
-            value={isOnline} 
-            onValueChange={setIsOnline} 
-            trackColor={{ false: '#D1D5DB', true: '#10B981' }}
-            thumbColor="#FFF"
-          />
-        </Surface>
-
-        {/* Working Hours */}
-        <Surface style={styles.card} elevation={1}>
-          <View style={styles.cardHeader}>
-            <Clock size={16} color="#9CA3AF" />
-            <Text style={styles.cardTitle}>Working Hours</Text>
-          </View>
-          <View style={styles.hoursRow}>
-            <View style={styles.timeBox}>
-              <Text style={styles.timeLabel}>Start</Text>
-              <View style={styles.timeInputBox}>
-                <Text style={styles.timeInputText}>08:00 AM</Text>
-              </View>
-            </View>
-            <Text style={styles.timeArrow}>→</Text>
-            <View style={styles.timeBox}>
-              <Text style={styles.timeLabel}>End</Text>
-              <View style={styles.timeInputBox}>
-                <Text style={styles.timeInputText}>08:00 PM</Text>
-              </View>
-            </View>
+          <Text style={styles.heroTitleLarge}>
+            {isOnline ? "You're visible to homeowners nearby." : "Your profile is currently hidden."}
+          </Text>
+          <View style={styles.heroFeatureRow}>
+            <ShieldCheck size={14} color="rgba(255,255,255,0.6)" />
+            <Text style={styles.heroFeatureText}>Platform coverage active during online hours</Text>
           </View>
         </Surface>
 
-        {/* Service Radius */}
-        <Surface style={styles.card} elevation={1}>
-          <View style={styles.radiusHeader}>
-            <View style={styles.cardHeader}>
-              <MapPin size={16} color="#9CA3AF" />
-              <Text style={styles.cardTitle}>Service Radius</Text>
+        {/* Working Window */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitleText}>Operational Hours</Text>
+        </View>
+        <Surface style={styles.premiumSettingsCard} elevation={2}>
+          <View style={styles.hourInputsRow}>
+            <View style={styles.timeSelectBox}>
+              <Text style={styles.timeInputLabel}>DAILY START</Text>
+              <TouchableOpacity style={styles.timeDisplayBtn}>
+                <Clock size={16} color="#1D4ED8" />
+                <Text style={styles.timeDisplayText}>08:00 AM</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={styles.radiusValue}>{radius} km</Text>
+            <View style={styles.timeArrowBox}>
+              <ChevronRight size={20} color="#CBD5E1" />
+            </View>
+            <View style={styles.timeSelectBox}>
+              <Text style={styles.timeInputLabel}>DAILY END</Text>
+              <TouchableOpacity style={styles.timeDisplayBtn}>
+                <Clock size={16} color="#1D4ED8" />
+                <Text style={styles.timeDisplayText}>08:00 PM</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          <Divider style={styles.settingDivider} />
+          <TouchableOpacity style={styles.notificationPrefRow}>
+            <Bell size={18} color="#64748B" />
+            <Text style={styles.notifPrefText}>Notify me 15 mins before end of shift</Text>
+            <Switch value={true} />
+          </TouchableOpacity>
+        </Surface>
+
+        {/* Coverage Radius */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitleText}>Service Coverage</Text>
+        </View>
+        <Surface style={styles.premiumSettingsCard} elevation={2}>
+          <View style={styles.radiusDisplayHeader}>
+            <View style={styles.radiusIconBox}>
+              <MapPin size={20} color="#1D4ED8" />
+              <Text style={styles.radiusMainTitle}>Operating Radius</Text>
+            </View>
+            <Text style={styles.radiusValueLarge}>{radius} km</Text>
           </View>
           
-          <View style={styles.sliderMockArea}>
-            <View style={styles.sliderTrackBg}>
-              <View style={[styles.sliderTrackFill, { width: `${(radius / 15) * 100}%` }]} />
-              <View style={[styles.sliderThumb, { left: `${(radius / 15) * 100}%` }]} />
+          <View style={styles.sliderInteractiveArea}>
+            <View style={styles.trackBackground}>
+              <View style={[styles.trackHighlight, { width: `${(radius / 15) * 100}%` }]} />
+              <View style={[styles.customThumb, { left: `${(radius / 15) * 100}%` }]} />
             </View>
           </View>
-          <View style={styles.sliderLabels}>
-            <Text style={styles.sliderLabelText}>1 km</Text>
-            <Text style={styles.sliderLabelText}>15 km</Text>
+          
+          <View style={styles.sliderInfoRow}>
+            <Text style={styles.sliderBoundText}>1 km</Text>
+            <Text style={styles.sliderHintText}>Wider radius = More leads</Text>
+            <Text style={styles.sliderBoundText}>15 km</Text>
           </View>
         </Surface>
 
-        {/* Specialization */}
-        <Surface style={styles.card} elevation={1}>
-          <View style={styles.cardHeader}>
-            <Target size={16} color="#9CA3AF" />
-            <Text style={styles.cardTitle}>Specialization</Text>
-          </View>
-          <View style={styles.categoriesGrid}>
+        {/* Service Specialization */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitleText}>Active Specializations</Text>
+        </View>
+        <Surface style={styles.premiumSettingsCard} elevation={2}>
+          <Text style={styles.specHint}>Select categories you want to receive invitations for.</Text>
+          <View style={styles.specChipsGrid}>
             {SERVICE_CATEGORIES.map(cat => {
               const isSelected = selectedCategories.includes(cat.id);
               const Icon = ICONS[cat.name] || Wrench;
               return (
                 <TouchableOpacity
                   key={cat.id}
-                  style={[styles.categoryBtn, isSelected ? styles.categoryBtnActive : styles.categoryBtnInactive]}
+                  style={[styles.specChip, isSelected ? styles.specChipActive : styles.specChipInactive]}
                   onPress={() => toggleCategory(cat.id)}
-                  activeOpacity={0.7}
+                  activeOpacity={0.8}
                 >
-                  <Icon size={14} color={isSelected ? '#FFF' : '#4B5563'} />
-                  <Text style={[styles.categoryBtnText, isSelected ? styles.categoryTextActive : styles.categoryTextInactive]}>
+                  <Icon size={14} color={isSelected ? '#FFF' : '#64748B'} />
+                  <Text style={[styles.specChipText, isSelected ? styles.specTextActive : styles.specTextInactive]}>
                     {cat.name}
                   </Text>
                 </TouchableOpacity>
@@ -131,10 +145,11 @@ export default function Availability() {
           </View>
         </Surface>
 
-        <TouchableOpacity style={styles.saveBtn}>
-          <Text style={styles.saveBtnText}>Save Preferences</Text>
+        <TouchableOpacity style={styles.primarySaveBtnPremium} activeOpacity={0.8}>
+          <Text style={styles.saveBtnTextHeavy}>Save Operational Changes</Text>
         </TouchableOpacity>
 
+        <View style={{ height: 100 }} />
       </ScrollView>
     </Layout>
   );
@@ -142,188 +157,257 @@ export default function Availability() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 80,
+    padding: 20,
+    gap: 24,
   },
-  statusCard: {
+  statusHero: {
+    padding: 24,
+    borderRadius: 32,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  heroOnline: {
+    backgroundColor: '#1E1B4B',
+  },
+  heroOffline: {
+    backgroundColor: '#334155',
+  },
+  heroGlow: {
+    position: 'absolute',
+    top: -50,
+    right: -50,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  statusHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
+    alignItems: 'center',
+    marginBottom: 20,
   },
-  statusInfo: {
-    flex: 1,
-  },
-  statusTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  statusSubtitleRow: {
+  statusLabelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
-  statusDot: {
+  statusPulse: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  dotOnline: {
-    backgroundColor: '#10B981',
+  statusHeroLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFF',
+    letterSpacing: 1,
   },
-  dotOffline: {
-    backgroundColor: '#F87171',
+  heroTitleLarge: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FFF',
+    lineHeight: 30,
+    marginBottom: 16,
   },
-  statusSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  card: {
-    padding: 16,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-  },
-  cardHeader: {
+  heroFeatureRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 16,
   },
-  cardTitle: {
-    fontSize: 14,
+  heroFeatureText: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.5)',
     fontWeight: '600',
-    color: '#1F2937',
   },
-  hoursRow: {
+  sectionHeader: {
+    paddingHorizontal: 4,
+  },
+  sectionTitleText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#111827',
+  },
+  premiumSettingsCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  hourInputsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'flex-end',
     gap: 12,
   },
-  timeBox: {
+  timeSelectBox: {
     flex: 1,
+    gap: 10,
   },
-  timeLabel: {
-    fontSize: 10,
-    color: '#6B7280',
-    marginBottom: 4,
+  timeInputLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 1,
   },
-  timeInputBox: {
-    backgroundColor: '#F9FAFB',
+  timeDisplayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F8FAFC',
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    alignItems: 'center',
+    borderColor: '#F1F5F9',
   },
-  timeInputText: {
+  timeDisplayText: {
     fontSize: 14,
-    color: '#1F2937',
+    fontWeight: '800',
+    color: '#1E293B',
   },
-  timeArrow: {
-    fontSize: 16,
-    color: '#9CA3AF',
-    marginTop: 16,
+  timeArrowBox: {
+    paddingBottom: 20,
   },
-  radiusHeader: {
+  settingDivider: {
+    marginVertical: 20,
+    backgroundColor: '#F1F5F9',
+  },
+  notificationPrefRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  notifPrefText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  radiusDisplayHeader: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
   },
-  radiusValue: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1D4ED8',
-    marginBottom: 16,
-  },
-  sliderMockArea: {
-    height: 24,
-    justifyContent: 'center',
-    marginVertical: 8,
-  },
-  sliderTrackBg: {
-    height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 2,
+  radiusIconBox: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
-  sliderTrackFill: {
+  radiusMainTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  radiusValueLarge: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1D4ED8',
+  },
+  sliderInteractiveArea: {
+    height: 32,
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  trackBackground: {
+    height: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 3,
+    position: 'relative',
+  },
+  trackHighlight: {
     height: '100%',
     backgroundColor: '#1D4ED8',
-    borderRadius: 2,
+    borderRadius: 3,
   },
-  sliderThumb: {
+  customThumb: {
     position: 'absolute',
-    width: 20,
-    height: 20,
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    marginLeft: -10,
-    borderWidth: 3,
-    borderColor: '#FFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    top: -9,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFF',
+    borderWidth: 5,
+    borderColor: '#1D4ED8',
+    marginLeft: -12,
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 4,
   },
-  sliderLabels: {
+  sliderInfoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  sliderLabelText: {
+  sliderBoundText: {
     fontSize: 10,
-    color: '#9CA3AF',
+    fontWeight: '700',
+    color: '#94A3B8',
   },
-  categoriesGrid: {
+  sliderHintText: {
+    fontSize: 11,
+    color: '#059669',
+    fontWeight: '700',
+  },
+  specHint: {
+    fontSize: 13,
+    color: '#64748B',
+    marginBottom: 20,
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  specChipsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
-  categoryBtn: {
+  specChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  categoryBtnActive: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
+  specChipActive: {
+    backgroundColor: '#111827',
+    borderColor: '#111827',
   },
-  categoryBtnInactive: {
+  specChipInactive: {
     backgroundColor: '#FFF',
-    borderColor: '#E5E7EB',
+    borderColor: '#F1F5F9',
   },
-  categoryBtnText: {
+  specChipText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '700',
   },
-  categoryTextActive: {
+  specTextActive: {
     color: '#FFF',
   },
-  categoryTextInactive: {
-    color: '#4B5563',
+  specTextInactive: {
+    color: '#64748B',
   },
-  saveBtn: {
+  primarySaveBtnPremium: {
     backgroundColor: '#1D4ED8',
-    paddingVertical: 14,
-    borderRadius: 12,
+    height: 70,
+    borderRadius: 24,
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.2,
+    shadowRadius: 15,
+    elevation: 8,
+    marginTop: 10,
   },
-  saveBtnText: {
+  saveBtnTextHeavy: {
     color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '900',
   },
 });

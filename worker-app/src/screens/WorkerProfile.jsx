@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
-import { Text, Surface } from 'react-native-paper';
-import { User, BadgeCheck, Trophy, Zap, Target, TrendingUp, Clock } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import { Text, Surface, Divider } from 'react-native-paper';
+import { User, BadgeCheck, Trophy, Zap, Target, TrendingUp, Clock, ShieldCheck, Star, Edit3, Settings, LogOut, ChevronRight } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
-import StarRating from '../components/StarRating';
+
+const { width } = Dimensions.get('window');
 
 const workerStats = {
   rating: 4.8,
@@ -13,94 +14,122 @@ const workerStats = {
   responseTime: '2 min avg',
 };
 
-const badges = [
-  { name: 'KYC Verified', Icon: BadgeCheck, bg: '#ECFDF5', text: '#047857', border: '#D1FAE5', iconColor: '#10B981' },
-  { name: 'Experience Badge', Icon: Trophy, bg: '#FFFBEB', text: '#B45309', border: '#FEF3C7', iconColor: '#F59E0B' },
-  { name: 'Performance Badge', Icon: Zap, bg: '#EFF6FF', text: '#1D4ED8', border: '#BFDBFE', iconColor: '#3B82F6' },
-  { name: 'Specialization', Icon: Target, bg: '#EFF6FF', text: '#1E40AF', border: '#DBEAFE', iconColor: '#1D4ED8' },
+const trustItems = [
+  { name: 'Identity Verified', Icon: BadgeCheck, color: '#10B981', bg: '#ECFDF5' },
+  { name: 'Background Checked', Icon: ShieldCheck, color: '#1D4ED8', bg: '#EFF6FF' },
+  { name: 'Premium Service', Icon: Star, color: '#F59E0B', bg: '#FFFBEB' },
 ];
 
-const skills = ['Plumbing', 'Pipe Fitting', 'Bathroom Repair', 'Water Heater'];
+const PerformanceMetric = ({ label, value, percentage, icon: Icon, color }) => (
+  <View style={styles.perfMetricCard}>
+    <View style={styles.perfMetricHeader}>
+      <View style={styles.perfLabelGroup}>
+        <View style={[styles.miniIconBox, { backgroundColor: color + '15' }]}>
+          <Icon size={14} color={color} />
+        </View>
+        <Text style={styles.perfLabelText}>{label}</Text>
+      </View>
+      <Text style={[styles.perfValueText, { color }]}>{value}</Text>
+    </View>
+    <View style={styles.perfBarBg}>
+      <View style={[styles.perfBarFill, { width: percentage + '%', backgroundColor: color }]} />
+    </View>
+  </View>
+);
 
 export default function WorkerProfile() {
   return (
     <Layout>
-      <Header title="My Profile" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <Header title="Your Professional Portfolio" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        {/* Profile Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.profileCircle} />
-          <View style={styles.avatarBox}>
-            <User size={40} color="rgba(255,255,255,0.9)" />
+        {/* Profile Hero Section */}
+        <Surface style={styles.profileHeroCard} elevation={6}>
+          <View style={styles.heroGlowTop} />
+          <TouchableOpacity style={styles.editProfileBtn}>
+            <Edit3 size={18} color="#FFF" />
+          </TouchableOpacity>
+          
+          <View style={styles.heroMainCenter}>
+            <View style={styles.largeAvatarContainer}>
+              <View style={styles.avatarInner}>
+                <User size={42} color="#1D4ED8" />
+              </View>
+              <View style={styles.verifiedProBadge}>
+                <BadgeCheck size={18} color="#FFF" fill="#10B981" />
+              </View>
+            </View>
+            <Text style={styles.heroNameText}>Rajesh Kumar</Text>
+            <Text style={styles.heroTitleText}>Master Plumber · 8 Years Exp</Text>
+            
+            <View style={styles.heroRatingBox}>
+              <Star size={14} color="#F59E0B" fill="#F59E0B" />
+              <Text style={styles.heroRatingVal}>{workerStats.rating}</Text>
+              <View style={styles.vDivider} />
+              <Text style={styles.heroJobsCount}>{workerStats.completedJobs} Jobs Done</Text>
+            </View>
           </View>
-          <Text style={styles.workerName}>Rajesh Kumar</Text>
-          <Text style={styles.workerTitle}>Master Plumber · 8 years experience</Text>
-          <View style={styles.ratingRow}>
-            <StarRating rating={Math.round(workerStats.rating)} setRating={() => {}} size="sm" />
-          </View>
-          <Text style={styles.ratingStats}>
-            {workerStats.rating} rating · {workerStats.completedJobs} jobs
-          </Text>
+        </Surface>
+
+        {/* Trust & Verifications */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Trust & Verification</Text>
+        </View>
+        <View style={styles.trustGrid}>
+          {trustItems.map((item, i) => (
+            <Surface key={i} style={styles.trustCard} elevation={1}>
+              <View style={[styles.trustIconBox, { backgroundColor: item.bg }]}>
+                <item.Icon size={20} color={item.color} />
+              </View>
+              <Text style={styles.trustLabel}>{item.name}</Text>
+            </Surface>
+          ))}
         </View>
 
-        {/* Badges */}
-        <Surface style={styles.card} elevation={1}>
-          <Text style={styles.cardTitle}>Badges & Trust</Text>
-          <View style={styles.badgesGrid}>
-            {badges.map(({ name, Icon, bg, text, border, iconColor }, i) => (
-              <View key={i} style={[styles.badgeBox, { backgroundColor: bg, borderColor: border }]}>
-                <Icon size={18} color={iconColor} />
-                <Text style={[styles.badgeText, { color: text }]}>{name}</Text>
-              </View>
-            ))}
-          </View>
+        {/* Performance Metrics */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Operational Performance</Text>
+        </View>
+        <Surface style={styles.metricsContainer} elevation={2}>
+          <PerformanceMetric 
+            label="Job Acceptance" 
+            value="92%" 
+            percentage={92} 
+            icon={TrendingUp} 
+            color="#10B981" 
+          />
+          <Divider style={styles.metricDivider} />
+          <PerformanceMetric 
+            label="Response Speed" 
+            value="2m avg" 
+            percentage={85} 
+            icon={Clock} 
+            color="#3B82F6" 
+          />
+          <Divider style={styles.metricDivider} />
+          <PerformanceMetric 
+            label="Customer Satisfaction" 
+            value="4.9/5" 
+            percentage={98} 
+            icon={Trophy} 
+            color="#F59E0B" 
+          />
         </Surface>
 
-        {/* Skills */}
-        <Surface style={styles.card} elevation={1}>
-          <Text style={styles.cardTitle}>Skills</Text>
-          <View style={styles.skillsGrid}>
-            {skills.map((skill, i) => (
-              <View key={i} style={styles.skillBadge}>
-                <Text style={styles.skillText}>{skill}</Text>
-              </View>
-            ))}
-          </View>
-        </Surface>
+        {/* Account Actions */}
+        <View style={styles.actionListPremium}>
+          <TouchableOpacity style={styles.profileActionRow}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#F8FAFC' }]}><Settings size={20} color="#64748B" /></View>
+            <Text style={styles.actionLabelText}>Operational Settings</Text>
+            <ChevronRight size={18} color="#CBD5E1" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.profileActionRow}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#FEF2F2' }]}><LogOut size={20} color="#EF4444" /></View>
+            <Text style={[styles.actionLabelText, { color: '#EF4444' }]}>Log Out Profile</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* Performance */}
-        <Surface style={styles.card} elevation={1}>
-          <Text style={styles.cardTitle}>Performance</Text>
-          
-          <View style={styles.perfItem}>
-            <View style={styles.perfHeader}>
-              <View style={styles.perfLabelRow}>
-                <TrendingUp size={14} color="#9CA3AF" />
-                <Text style={styles.perfLabel}>Acceptance Rate</Text>
-              </View>
-              <Text style={styles.perfValue}>{workerStats.acceptanceRate}%</Text>
-            </View>
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${workerStats.acceptanceRate}%`, backgroundColor: '#10B981' }]} />
-            </View>
-          </View>
-
-          <View style={styles.perfItem}>
-            <View style={styles.perfHeader}>
-              <View style={styles.perfLabelRow}>
-                <Clock size={14} color="#9CA3AF" />
-                <Text style={styles.perfLabel}>Response Speed</Text>
-              </View>
-              <Text style={styles.perfValue}>{workerStats.responseTime}</Text>
-            </View>
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: '85%', backgroundColor: '#3B82F6' }]} />
-            </View>
-          </View>
-
-        </Surface>
-
+        <View style={{ height: 100 }} />
       </ScrollView>
     </Layout>
   );
@@ -108,139 +137,216 @@ export default function WorkerProfile() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 80,
+    padding: 20,
+    gap: 24,
   },
-  profileCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
-    padding: 24,
+  profileHeroCard: {
+    backgroundColor: '#1E1B4B',
+    borderRadius: 36,
+    paddingVertical: 40,
+    paddingHorizontal: 24,
     alignItems: 'center',
+    position: 'relative',
     overflow: 'hidden',
   },
-  profileCircle: {
+  heroGlowTop: {
     position: 'absolute',
-    top: -20,
-    right: -20,
-    width: 100,
+    top: -50,
+    left: width / 2 - 100,
+    width: 200,
     height: 100,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 50,
+    borderRadius: 100,
+    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    transform: [{ scaleX: 2 }],
   },
-  avatarBox: {
-    width: 80,
-    height: 80,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 40,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+  editProfileBtn: {
+    position: 'absolute',
+    top: 24,
+    right: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
-  workerName: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  heroMainCenter: {
+    alignItems: 'center',
+  },
+  largeAvatarContainer: {
+    position: 'relative',
+    marginBottom: 20,
+  },
+  avatarInner: {
+    width: 96,
+    height: 96,
+    borderRadius: 32,
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  verifiedProBadge: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroNameText: {
+    fontSize: 24,
+    fontWeight: '900',
     color: '#FFF',
   },
-  workerTitle: {
+  heroTitleText: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.6)',
+    fontWeight: '600',
     marginTop: 4,
   },
-  ratingRow: {
-    marginTop: 12,
+  heroRatingBox: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginTop: 20,
+    gap: 8,
   },
-  ratingStats: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
-    marginTop: 6,
-  },
-  card: {
-    padding: 16,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  cardTitle: {
+  heroRatingVal: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 12,
+    fontWeight: '900',
+    color: '#FFF',
   },
-  badgesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  vDivider: {
+    width: 1,
+    height: 12,
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  badgeBox: {
-    width: '48%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 8,
-  },
-  badgeText: {
+  heroJobsCount: {
     fontSize: 12,
-    fontWeight: '500',
+    color: 'rgba(255,255,255,0.8)',
+    fontWeight: '700',
+  },
+  sectionHeader: {
+    paddingHorizontal: 4,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#111827',
+    letterSpacing: -0.5,
+  },
+  trustGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  trustCard: {
     flex: 1,
-  },
-  skillsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  skillBadge: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    backgroundColor: '#FFF',
+    padding: 16,
+    borderRadius: 24,
+    alignItems: 'center',
+    gap: 10,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: '#F1F5F9',
   },
-  skillText: {
-    color: '#1E40AF',
-    fontSize: 12,
-    fontWeight: '500',
+  trustIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  perfItem: {
-    marginBottom: 12,
+  trustLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 14,
   },
-  perfHeader: {
+  metricsContainer: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  perfMetricCard: {
+    gap: 12,
+  },
+  perfMetricHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
   },
-  perfLabelRow: {
+  perfLabelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 10,
   },
-  perfLabel: {
-    fontSize: 12,
-    color: '#6B7280',
+  miniIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  perfValue: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#374151',
+  perfLabelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
   },
-  progressBarBg: {
+  perfValueText: {
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  perfBarBg: {
     height: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#F1F5F9',
     borderRadius: 4,
     overflow: 'hidden',
   },
-  progressBarFill: {
+  perfBarFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  metricDivider: {
+    marginVertical: 20,
+    backgroundColor: '#F1F5F9',
+  },
+  actionListPremium: {
+    gap: 12,
+  },
+  profileActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    padding: 16,
+    borderRadius: 20,
+    gap: 16,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  actionIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabelText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1E293B',
   },
 });

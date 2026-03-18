@@ -1,61 +1,40 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Text, TextInput, Switch, Button, Surface, Modal, Portal, ActivityIndicator } from 'react-native-paper';
-import { Upload, AlertTriangle, Clock, IndianRupee, Lightbulb, ArrowRight, X, CheckCircle2, Braille, Sparkles, Cpu, ShieldCheck } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Image, Animated, Dimensions } from 'react-native';
+import { Text, TextInput, Switch, Button, Surface, Modal, Portal, Divider, ActivityIndicator } from 'react-native-paper';
+import { Upload, AlertTriangle, Clock, IndianRupee, Lightbulb, ArrowRight, X, CheckCircle2, Braille, Sparkles, Cpu, ShieldCheck, MapPin, Map, Zap, Timer, ChevronRight, Info } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { SERVICE_CATEGORIES, PRICE_GUIDANCE } from '../data/mockData';
 
-function CategorySelector({ value, onChange }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.label}>Service Category</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-        {SERVICE_CATEGORIES.map(cat => (
-          <TouchableOpacity
-            key={cat.id}
-            onPress={() => onChange(cat.id)}
-            style={[
-              styles.chip,
-              value === cat.id ? styles.chipSelected : styles.chipUnselected
-            ]}
-          >
-            <Text style={[
-              styles.chipText,
-              value === cat.id ? styles.chipTextSelected : styles.chipTextUnselected
-            ]}>
-              {cat.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
+const { width } = Dimensions.get('window');
 
-function DescriptionInput({ value, onChange }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.label}>Describe the Problem</Text>
-      <TextInput
-        mode="outlined"
-        value={value}
-        onChangeText={onChange}
-        placeholder="e.g., Kitchen tap is leaking continuously..."
-        multiline
-        numberOfLines={4}
-        outlineColor="#E5E7EB"
-        activeOutlineColor="#1D4ED8"
-        style={styles.input}
-      />
-    </View>
-  );
-}
-
-function PhotoUploader() {
+export default function PostJob({ route }) {
+  const navigation = useNavigation();
+  const categoryIdFromRoute = route?.params?.categoryId;
+  const [category, setCategory] = useState(categoryIdFromRoute || null);
+  const [description, setDescription] = useState('');
+  const [urgency, setUrgency] = useState(false);
+  const [preferredTime, setPreferredTime] = useState('ASAP');
+  const [isEstimating, setIsEstimating] = useState(false);
+  const [showEstimation, setShowEstimation] = useState(false);
   const [photoAdded, setPhotoAdded] = useState(false);
+
+  React.useEffect(() => {
+    if (categoryIdFromRoute) {
+      setCategory(categoryIdFromRoute);
+    }
+  }, [categoryIdFromRoute]);
+
+  const handleSubmit = () => {
+    if (!category || !description) return;
+    setIsEstimating(true);
+    setTimeout(() => {
+      setIsEstimating(false);
+      setShowEstimation(true);
+    }, 2500);
+  };
 
   const handlePickImage = async () => {
     let result = await ImagePicker.launchImageLibraryAsync({
@@ -63,594 +42,704 @@ function PhotoUploader() {
       allowsEditing: true,
       quality: 1,
     });
-
-    if (!result.canceled) {
-      setPhotoAdded(true);
-    }
-  };
-
-  return (
-    <View style={styles.section}>
-      <Text style={styles.label}>Upload Photo (optional)</Text>
-      <TouchableOpacity
-        style={[styles.uploadBox, photoAdded && styles.uploadBoxActive]}
-        activeOpacity={0.7}
-        onPress={handlePickImage}
-      >
-        {photoAdded ? (
-          <>
-            <CheckCircle2 size={24} color="#1D4ED8" />
-            <Text style={[styles.uploadText, { color: '#1D4ED8', fontWeight: '500', marginTop: 8 }]}>Photo attached</Text>
-          </>
-        ) : (
-          <>
-            <Upload size={24} color="#9CA3AF" />
-            <Text style={[styles.uploadText, { marginTop: 8 }]}>Tap to upload</Text>
-          </>
-        )}
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-function UrgencyToggle({ value, onChange }) {
-  return (
-    <View style={styles.urgencyContainer}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={styles.urgencyIconBox}>
-          <AlertTriangle size={18} color="#EF4444" />
-        </View>
-        <View>
-          <Text style={styles.urgencyTitle}>Urgent?</Text>
-          <Text style={styles.urgencyDesc}>Workers will prioritize your job</Text>
-        </View>
-      </View>
-      <Switch value={value} onValueChange={onChange} color="#EF4444" />
-    </View>
-  );
-}
-
-function TimeSelector({ value, onChange }) {
-  const times = ['ASAP', 'Today', 'Tomorrow', 'This Week'];
-  return (
-    <View style={styles.section}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-        <Clock size={16} color="#9CA3AF" />
-        <Text style={styles.labelMarginLess}>Preferred Time</Text>
-      </View>
-      <View style={styles.timeGrid}>
-        {times.map(time => (
-          <TouchableOpacity
-            key={time}
-            onPress={() => onChange(time)}
-            style={[
-              styles.timeBtn,
-              value === time ? styles.timeBtnSelected : styles.timeBtnUnselected
-            ]}
-          >
-            <Text style={[
-              styles.timeBtnText,
-              value === time ? styles.timeBtnTextSelected : styles.timeBtnTextUnselected
-            ]}>
-              {time}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function PriceRangeCard({ categoryId }) {
-  const prices = PRICE_GUIDANCE[categoryId];
-  if (!prices) return null;
-
-  return (
-    <Surface style={styles.priceCard} elevation={1}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-        <IndianRupee size={16} color="#2563EB" />
-        <Text style={styles.priceCardTitle}>Price Guidance</Text>
-      </View>
-      <View style={styles.priceRow}>
-        <Text style={styles.priceLabel}>Visit Charge</Text>
-        <Text style={styles.priceValue}>{prices.visit}</Text>
-      </View>
-      <View style={styles.priceRow}>
-        <Text style={styles.priceLabel}>Minor Repair</Text>
-        <Text style={styles.priceValue}>{prices.minor}</Text>
-      </View>
-      <View style={styles.priceRow}>
-        <Text style={styles.priceLabel}>Major Repair</Text>
-        <Text style={styles.priceValue}>{prices.major}</Text>
-      </View>
-      <View style={styles.priceNotice}>
-        <Lightbulb size={14} color="#3B82F6" style={{ marginTop: 2 }} />
-        <Text style={styles.priceNoticeText}>Final price confirmed after inspection.</Text>
-      </View>
-    </Surface>
-  );
-}
-
-export default function PostJob() {
-  const navigation = useNavigation();
-  const [category, setCategory] = useState(null);
-  const [description, setDescription] = useState('');
-  const [urgency, setUrgency] = useState(false);
-  const [preferredTime, setPreferredTime] = useState('ASAP');
-
-  const [isEstimating, setIsEstimating] = useState(false);
-  const [showEstimation, setShowEstimation] = useState(false);
-
-  const handleSubmit = () => {
-    if (!category || !description) return;
-    setIsEstimating(true);
-    
-    // Simulate AI estimation delay
-    setTimeout(() => {
-      setIsEstimating(false);
-      setShowEstimation(true);
-    }, 2000);
-  };
-
-  const handleConfirmMatching = () => {
-    setShowEstimation(false);
-    navigation.navigate('WorkerMatching');
+    if (!result.canceled) setPhotoAdded(true);
   };
 
   const selectedCategory = SERVICE_CATEGORIES.find(c => c.id === category);
 
   return (
     <Layout>
-      <Header title="Post a Job" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <CategorySelector value={category} onChange={setCategory} />
-        <DescriptionInput value={description} onChange={setDescription} />
-        <PhotoUploader />
-        <UrgencyToggle value={urgency} onChange={setUrgency} />
-        <TimeSelector value={preferredTime} onChange={setPreferredTime} />
-        {category && <PriceRangeCard categoryId={category} />}
+      <Header title="Request Care" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        
+        {/* Step Indicator */}
+        <View style={styles.stepGroup}>
+          <Text style={styles.stepTitle}>Customize Your Request</Text>
+          <Text style={styles.stepSub}>Refine the details for better matching</Text>
+        </View>
 
-        <Button
-          mode="contained"
-          onPress={handleSubmit}
-          disabled={!category || !description || isEstimating}
-          loading={isEstimating}
-          style={styles.submitBtn}
-          contentStyle={styles.submitBtnContent}
-          labelStyle={styles.submitBtnLabel}
-        >
-          {isEstimating ? 'AI is Estimating...' : 'Find Workers'}
-        </Button>
+        {/* Category Selection */}
+        <View style={styles.section}>
+          <Text style={styles.labelLuxury}>CORE SERVICE</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+            {SERVICE_CATEGORIES.map(cat => (
+              <TouchableOpacity
+                key={cat.id}
+                onPress={() => setCategory(cat.id)}
+                style={[styles.categoryChipLuxury, category === cat.id && styles.categoryChipActive]}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.categoryTextLuxury, category === cat.id && styles.categoryTextActive]}>{cat.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* High-Fidelity Capture Card */}
+        <Surface style={styles.luxuryInputCard} elevation={2}>
+          <View style={styles.inputHeaderRow}>
+            <Text style={styles.labelLuxury}>DESCRIPTION</Text>
+            <View style={styles.aiHelperBadge}>
+              <Sparkles size={10} color="#7C3AED" />
+              <Text style={styles.aiHelperText}>AI ASSIST ACTIVE</Text>
+            </View>
+          </View>
+          
+          <TextInput
+            mode="flat"
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Describe the issue in detail..."
+            placeholderTextColor="#94A3B8"
+            multiline
+            numberOfLines={4}
+            style={styles.textAreaLuxury}
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            cursorColor="#111827"
+          />
+
+          <TouchableOpacity style={[styles.mediaUploadBox, photoAdded && styles.mediaUploadActive]} onPress={handlePickImage} activeOpacity={0.7}>
+            {photoAdded ? (
+              <View style={styles.uploadRow}>
+                <CheckCircle2 size={20} color="#059669" />
+                <Text style={styles.uploadTextActive}>Visual evidence attached</Text>
+                <X size={16} color="#64748B" style={{ marginLeft: 'auto' }} />
+              </View>
+            ) : (
+              <View style={styles.uploadRow}>
+                <Upload size={20} color="#64748B" />
+                <Text style={styles.uploadText}>Add photos or videos of the issue</Text>
+                <Plus size={16} color="#1D4ED8" style={{ marginLeft: 'auto' }} />
+              </View>
+            )}
+          </TouchableOpacity>
+        </Surface>
+
+        {/* Urgency & Time Section - Premium Bento Style */}
+        <View style={styles.bentoSection}>
+          <TouchableOpacity 
+            style={[styles.urgencyBento, urgency && styles.urgencyBentoActive]} 
+            onPress={() => setUrgency(!urgency)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.urgencyIconCircle, urgency && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+              <Zap size={22} color={urgency ? '#FFF' : '#EF4444'} fill={urgency ? '#FFF' : 'none'} />
+            </View>
+            <View>
+              <Text style={[styles.urgencyTitle, urgency && { color: '#FFF' }]}>Urgent</Text>
+              <Text style={[styles.urgencyDesc, urgency && { color: 'rgba(255,255,255,0.7)' }]}>Response &lt; 30m</Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.timeBento}>
+            <View style={styles.timeBentoHeader}>
+              <Timer size={16} color="#64748B" />
+              <Text style={styles.timeBentoTitle}>SCHEDULE</Text>
+            </View>
+            <View style={styles.timeOptionsContainer}>
+              {['ASAP', 'Today', 'Tomorrow'].map(t => (
+                <TouchableOpacity 
+                  key={t} 
+                  style={[styles.timeBentoChip, preferredTime === t && styles.timeBentoChipActive]}
+                  onPress={() => setPreferredTime(t)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.timeBentoText, preferredTime === t && styles.timeBentoTextActive]}>{t}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* Location Selection */}
+        <TouchableOpacity style={styles.luxuryLocationCard} activeOpacity={0.8}>
+          <View style={styles.locIconLuxury}><MapPin size={22} color="#1D4ED8" /></View>
+          <View style={styles.locInfoLuxury}>
+            <Text style={styles.locTitleLuxury}>Deliver To</Text>
+            <Text style={styles.locSubLuxury} numberOfLines={1}>Apt 4B, Skyview Towers, Mumbai</Text>
+          </View>
+          <ChevronRight size={18} color="#CBD5E1" />
+        </TouchableOpacity>
+
+        {/* Bottom Action Area */}
+        <View style={styles.actionContainer}>
+          <View style={styles.securitySeal}>
+            <ShieldCheck size={14} color="#059669" />
+            <Text style={styles.securityText}>Verified Platform Specialists Only</Text>
+          </View>
+          
+          <TouchableOpacity 
+            style={[styles.premiumFindBtn, (!category || !description) && styles.premiumBtnDisabled]} 
+            onPress={handleSubmit}
+            disabled={!category || !description || isEstimating}
+            activeOpacity={0.9}
+          >
+            {isEstimating ? (
+              <ActivityIndicator color="#FFF" size="small" />
+            ) : (
+              <>
+                <Text style={styles.premiumFindBtnText}>Find Professionals</Text>
+                <View style={styles.arrowIconCircle}>
+                  <ArrowRight size={18} color="#111827" />
+                </View>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ height: 120 }} />
       </ScrollView>
 
+      {/* AI Estimation Modal */}
       <Portal>
         <Modal
           visible={showEstimation}
           onDismiss={() => setShowEstimation(false)}
-          contentContainerStyle={styles.modalContainer}
+          contentContainerStyle={styles.modalScroll}
         >
-          <View style={styles.estimationCard}>
-            <View style={styles.estimationHeader}>
-              <View style={styles.aiIconBadge}>
-                <IndianRupee size={20} color="#1D4ED8" />
+          <Surface style={styles.modalCard} elevation={8}>
+            <View style={styles.modalGlow} />
+            <View style={styles.aiBadgeLuxury}>
+              <Cpu size={14} color="#FFF" />
+              <Text style={styles.aiBadgeTextLuxury}>AI MARKET ANALYSIS</Text>
+            </View>
+            
+            <Text style={styles.modalHeaderTitleLuxury}>Price Analysis</Text>
+            <Text style={styles.modalHeaderSubtitle}>Based on market rates for {selectedCategory?.name} in your area</Text>
+
+            {/* Price Spectrum */}
+            <View style={styles.spectrumContainer}>
+              <View style={styles.spectrumItem}>
+                <Text style={styles.spectrumLabel}>LOW COMPLEXITY</Text>
+                <Text style={styles.spectrumPrice}>₹350-500</Text>
               </View>
-              <View>
-                <Text style={styles.estimationTitle}>Cost Estimation</Text>
-                <Text style={styles.estimationSubtitle}>Estimated ranges for {selectedCategory?.name}</Text>
+              <View style={styles.spectrumSeparator} />
+              <View style={[styles.spectrumItem, styles.spectrumItemActive]}>
+                <Text style={[styles.spectrumLabel, { color: '#111827' }]}>MEDIUM COMPLEXITY</Text>
+                <Text style={[styles.spectrumPrice, { color: '#111827' }]}>₹600-900</Text>
+              </View>
+              <View style={styles.spectrumSeparator} />
+              <View style={styles.spectrumItem}>
+                <Text style={styles.spectrumLabel}>HIGH COMPLEXITY</Text>
+                <Text style={styles.spectrumPrice}>₹1k-1.5k</Text>
               </View>
             </View>
 
-            <View style={styles.breakdownContainer}>
-              <View style={styles.breakdownRow}>
-                <View style={[styles.complexityBadge, { backgroundColor: '#ECFDF5' }]}>
-                  <Text style={[styles.complexityText, { color: '#047857' }]}>Normal</Text>
+            <View style={styles.estimationHero}>
+              <Text style={styles.estLabelLuxury}>ESTIMATED FAIR AVERAGE</Text>
+              <Text style={styles.estValueLuxury}>₹750</Text>
+              <View style={styles.accuracyTag}>
+                <Sparkles size={12} color="#7C3AED" />
+                <Text style={styles.accuracyText}>92% Price Certainty</Text>
+              </View>
+            </View>
+
+            <View style={styles.detailListLuxury}>
+              <View style={styles.detailItemLuxury}>
+                <View style={[styles.detailIconBox, { backgroundColor: '#F0F9FF' }]}><Info size={16} color="#0369A1" /></View>
+                <View style={styles.detailTextContent}>
+                  <Text style={styles.detailLabelLuxury}>Complexity Note</Text>
+                  <Text style={styles.detailValueLuxury}>Standard maintenance detected</Text>
                 </View>
-                <Text style={styles.breakdownPrice}>₹200 - ₹450</Text>
               </View>
-              <View style={[styles.breakdownRow, styles.activeBreakdownRow]}>
-                <View style={[styles.complexityBadge, { backgroundColor: '#EFF6FF' }]}>
-                  <Text style={[styles.complexityText, { color: '#1D4ED8' }]}>Medium</Text>
+              <View style={styles.detailItemLuxury}>
+                <View style={styles.detailIconBox}><Clock size={16} color="#64748B" /></View>
+                <View style={styles.detailTextContent}>
+                  <Text style={styles.detailLabelLuxury}>Est. Duration</Text>
+                  <Text style={styles.detailValueLuxury}>60 - 90 Minutes</Text>
                 </View>
-                <Text style={styles.breakdownPrice}>₹500 - ₹1,200</Text>
-              </View>
-              <View style={styles.breakdownRow}>
-                <View style={[styles.complexityBadge, { backgroundColor: '#FFF7ED' }]}>
-                  <Text style={[styles.complexityText, { color: '#C2410C' }]}>High</Text>
-                </View>
-                <Text style={styles.breakdownPrice}>₹1,250 - ₹3,000+</Text>
               </View>
             </View>
 
-            <View style={styles.estimateBox}>
-              <Text style={styles.estimateLabel}>Recommended Budget</Text>
-              <Text style={styles.estimateValue}>₹450 - ₹800</Text>
-              <View style={styles.confidenceRow}>
-                <ShieldCheck size={12} color="#059669" />
-                <Text style={styles.confidenceText}>Based on your job description</Text>
-              </View>
+            <View style={styles.modalActionsLuxury}>
+              <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setShowEstimation(false)}>
+                <Text style={styles.modalSecondaryText}>Adjust</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalPrimaryBtn} onPress={() => { setShowEstimation(false); navigation.navigate('WorkerMatching'); }}>
+                <Text style={styles.modalPrimaryText}>Match Now</Text>
+                <ArrowRight size={18} color="#FFF" />
+              </TouchableOpacity>
             </View>
-
-            <View style={styles.logicSection}>
-              <Text style={styles.logicTitle}>Analysis Summary:</Text>
-              <View style={styles.logicItem}>
-                <Cpu size={14} color="#6B7280" />
-                <Text style={styles.logicText}>Complexity: Medium range identified</Text>
-              </View>
-              <View style={styles.logicItem}>
-                <Clock size={14} color="#6B7280" />
-                <Text style={styles.logicText}>Expected duration: 1-2 hours</Text>
-              </View>
-            </View>
-
-            <View style={styles.modalButtons}>
-              <Button 
-                mode="outlined" 
-                onPress={() => setShowEstimation(false)}
-                style={styles.modalBackBtn}
-                labelStyle={{ color: '#6B7280' }}
-              >
-                Edit Details
-              </Button>
-              <Button 
-                mode="contained" 
-                onPress={handleConfirmMatching}
-                style={styles.modalConfirmBtn}
-              >
-                Find Worker Now
-              </Button>
-            </View>
-          </View>
+          </Surface>
         </Modal>
       </Portal>
     </Layout>
   );
 }
 
+const Plus = ({ size, color, style }) => (
+  <View style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, style]}>
+    <View style={{ width: 2, height: size, backgroundColor: color, position: 'absolute' }} />
+    <View style={{ width: size, height: 2, backgroundColor: color, position: 'absolute' }} />
+  </View>
+);
+
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 20,
-    paddingBottom: 80,
+    padding: 24,
+    gap: 32,
   },
-  section: {
+  stepGroup: {
     gap: 8,
   },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
+  stepTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#111827',
+    letterSpacing: -1,
   },
-  labelMarginLess: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  chipScroll: {
-    gap: 8,
-    paddingRight: 16,
-  },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  chipSelected: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#1D4ED8',
-  },
-  chipUnselected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E5E7EB',
-  },
-  chipText: {
-    fontSize: 14,
+  stepSub: {
+    fontSize: 15,
+    color: '#64748B',
     fontWeight: '500',
   },
-  chipTextSelected: {
-    color: '#1E40AF',
+  section: {
+    gap: 16,
   },
-  chipTextUnselected: {
-    color: '#6B7280',
+  labelLuxury: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 1.5,
   },
-  input: {
-    backgroundColor: '#F9FAFB',
+  categoryScroll: {
+    gap: 10,
   },
-  uploadBox: {
-    height: 100,
-    backgroundColor: '#F9FAFB',
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#E5E7EB',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  uploadBoxActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#93C5FD',
-    borderStyle: 'solid',
-  },
-  uploadText: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  previewContainer: {
-    position: 'relative',
-  },
-  previewImage: {
-    width: '100%',
-    height: 128,
-    borderRadius: 12,
-  },
-  removeImageBtn: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 28,
-    height: 28,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  urgencyContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
+  categoryChipLuxury: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: 16,
     backgroundColor: '#FFF',
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  urgencyIconBox: {
-    width: 32,
-    height: 32,
-    backgroundColor: '#FEF2F2',
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  urgencyTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  urgencyDesc: {
-    fontSize: 10,
-    color: '#6B7280',
-  },
-  timeGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  timeBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
     borderWidth: 1,
-    alignItems: 'center',
+    borderColor: '#F1F5F9',
   },
-  timeBtnSelected: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
-  },
-  timeBtnUnselected: {
-    backgroundColor: '#F9FAFB',
-    borderColor: '#E5E7EB',
-  },
-  timeBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  timeBtnTextSelected: {
-    color: '#FFFFFF',
-  },
-  timeBtnTextUnselected: {
-    color: '#4B5563',
-  },
-  priceCard: {
-    padding: 20,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 16,
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  priceCardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E3A8A',
-  },
-  priceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  priceLabel: {
-    fontSize: 12,
-    color: '#4B5563',
-  },
-  priceValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  priceNotice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#DBEAFE',
-  },
-  priceNoticeText: {
-    fontSize: 10,
-    color: '#6B7280',
-    fontStyle: 'italic',
-    flex: 1,
-  },
-  submitBtn: {
-    marginTop: 8,
-    borderRadius: 16,
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 6 },
+  categoryChipActive: {
+    backgroundColor: '#111827',
+    borderColor: '#111827',
+    shadowColor: '#111827',
     shadowOpacity: 0.2,
     shadowRadius: 10,
     elevation: 4,
   },
-  submitBtnContent: {
-    height: 52,
+  categoryTextLuxury: {
+    fontSize: 14,
+    color: '#475569',
+    fontWeight: '700',
   },
-  submitBtnLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
+  categoryTextActive: {
+    color: '#FFF',
   },
-  modalContainer: {
-    padding: 20,
-  },
-  estimationCard: {
-    backgroundColor: 'white',
-    borderRadius: 24,
+  luxuryInputCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
     padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 5,
+    gap: 20,
+    borderWidth: 1,
+    borderColor: '#F8FAFC',
   },
-  estimationHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 20,
-  },
-  aiIconBadge: {
-    width: 44,
-    height: 44,
-    backgroundColor: '#F5F3FF',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  estimationTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-  },
-  estimationSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  breakdownContainer: {
-    marginBottom: 20,
-    gap: 8,
-  },
-  breakdownRow: {
+  inputHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
   },
-  activeBreakdownRow: {
-    backgroundColor: '#FFF',
-    borderColor: '#DBEAFE',
-    borderWidth: 2,
-  },
-  complexityBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  complexityText: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  breakdownPrice: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  estimateBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 20,
-    padding: 20,
+  aiHelperBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 20,
+    gap: 6,
+    backgroundColor: '#F5F3FF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
   },
-  estimateLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
-    textTransform: 'uppercase',
+  aiHelperText: {
+    fontSize: 8,
+    fontWeight: '900',
+    color: '#7C3AED',
     letterSpacing: 0.5,
   },
-  estimateValue: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#1E40AF',
-    marginVertical: 8,
+  textAreaLuxury: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 20,
+    fontSize: 16,
+    fontWeight: '500',
+    minHeight: 120,
+    paddingTop: 12,
   },
-  confidenceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  mediaUploadBox: {
+    backgroundColor: '#FFF',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#E2E8F0',
+    padding: 16,
+    borderRadius: 20,
+  },
+  mediaUploadActive: {
+    borderStyle: 'solid',
+    borderColor: '#10B981',
     backgroundColor: '#ECFDF5',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
   },
-  confidenceText: {
-    fontSize: 10,
-    color: '#059669',
-    fontWeight: '600',
-  },
-  logicSection: {
-    gap: 10,
-    marginBottom: 24,
-  },
-  logicTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#344155',
-    marginBottom: 4,
-  },
-  logicItem: {
+  uploadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
-  logicText: {
-    fontSize: 12,
+  uploadText: {
+    fontSize: 13,
     color: '#64748B',
+    fontWeight: '700',
   },
-  modalButtons: {
+  uploadTextActive: {
+    fontSize: 13,
+    color: '#059669',
+    fontWeight: '800',
+  },
+  bentoSection: {
     flexDirection: 'row',
     gap: 12,
   },
-  modalBackBtn: {
+  urgencyBento: {
     flex: 1,
-    borderRadius: 12,
-    borderColor: '#E5E7EB',
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    gap: 16,
+    justifyContent: 'space-between',
   },
-  modalConfirmBtn: {
-    flex: 1.5,
+  urgencyBentoActive: {
+    backgroundColor: '#EF4444',
+    borderColor: '#EF4444',
+  },
+  urgencyIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FEF2F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  urgencyTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  urgencyDesc: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  timeBento: {
+    flex: 1.2,
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    gap: 16,
+  },
+  timeBentoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  timeBentoTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 1,
+  },
+  timeOptionsContainer: {
+    gap: 8,
+  },
+  timeBentoChip: {
+    paddingVertical: 10,
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
-    backgroundColor: '#1D4ED8',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  timeBentoChipActive: {
+    backgroundColor: '#111827',
+    borderColor: '#111827',
+  },
+  timeBentoText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#64748B',
+  },
+  timeBentoTextActive: {
+    color: '#FFF',
+  },
+  luxuryLocationCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    padding: 20,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    gap: 16,
+  },
+  locIconLuxury: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locInfoLuxury: {
+    flex: 1,
+  },
+  locTitleLuxury: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+  },
+  locSubLuxury: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+    marginTop: 2,
+  },
+  actionContainer: {
+    gap: 16,
+  },
+  securitySeal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  securityText: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '700',
+  },
+  premiumFindBtn: {
+    backgroundColor: '#111827',
+    height: 72,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  premiumBtnDisabled: {
+    backgroundColor: '#E2E8F0',
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  premiumFindBtnText: {
+    flex: 1,
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  arrowIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: {
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 40,
+    padding: 32,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  modalGlow: {
+    position: 'absolute',
+    top: -50,
+    right: -50,
+    width: 200,
+    height: 200,
+    backgroundColor: 'rgba(124, 58, 237, 0.05)',
+    borderRadius: 100,
+  },
+  aiBadgeLuxury: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#7C3AED',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginBottom: 24,
+  },
+  aiBadgeTextLuxury: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFF',
+    letterSpacing: 1,
+  },
+  modalHeaderTitleLuxury: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  modalHeaderSubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    marginTop: 6,
+    fontWeight: '500',
+    marginBottom: 32,
+  },
+  estimationHero: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 32,
+    padding: 32,
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 32,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  estLabelLuxury: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 1,
+  },
+  spectrumContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  spectrumItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  spectrumItemActive: {
+    backgroundColor: '#FFF',
+    paddingVertical: 10,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  spectrumLabel: {
+    fontSize: 8,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+  },
+  spectrumPrice: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+  },
+  spectrumSeparator: {
+    width: 1,
+    height: 24,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 8,
+  },
+  estValueLuxury: {
+    fontSize: 42,
+    fontWeight: '900',
+    color: '#111827',
+  },
+  accuracyTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFF',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  accuracyText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#7C3AED',
+  },
+  detailListLuxury: {
+    gap: 20,
+    marginBottom: 40,
+  },
+  detailItemLuxury: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  detailIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailTextContent: {
+    gap: 2,
+  },
+  detailLabelLuxury: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94A3B8',
+  },
+  detailValueLuxury: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  modalActionsLuxury: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalSecondaryBtn: {
+    flex: 1,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#FFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSecondaryText: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#64748B',
+  },
+  modalPrimaryBtn: {
+    flex: 2,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#111827',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  modalPrimaryText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFF',
   },
 });

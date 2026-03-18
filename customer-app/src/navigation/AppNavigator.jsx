@@ -10,12 +10,62 @@ import PostJob from '../screens/PostJob';
 import WorkerMatching from '../screens/WorkerMatching';
 import JobTracking from '../screens/JobTracking';
 import Chat from '../screens/Chat';
-import Payment from '../screens/Payment';
-import Feedback from '../screens/Feedback';
 import CustomerHistory from '../screens/CustomerHistory';
+import ConfirmPayment from '../screens/ConfirmPayment';
+import Dispute from '../screens/Dispute';
+import Success from '../screens/Success';
+import Notifications from '../screens/Notifications';
+
+import Welcome from '../screens/Welcome';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+// --- Nested Stacks for Customer App ---
+
+function HomeStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CustomerHome" component={CustomerHome} />
+      <Stack.Screen name="Notifications" component={Notifications} />
+      <Stack.Screen name="Chat" component={Chat} />
+    </Stack.Navigator>
+  );
+}
+
+function RequestStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="PostJob" component={PostJob} />
+      <Stack.Screen name="WorkerMatching" component={WorkerMatching} />
+      <Stack.Screen name="Notifications" component={Notifications} />
+    </Stack.Navigator>
+  );
+}
+
+function TrackingStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="JobTracking" component={JobTracking} />
+      <Stack.Screen name="Chat" component={Chat} />
+      <Stack.Screen name="ConfirmPayment" component={ConfirmPayment} />
+      <Stack.Screen name="Dispute" component={Dispute} />
+      <Stack.Screen name="Success" component={Success} />
+      <Stack.Screen name="Notifications" component={Notifications} />
+    </Stack.Navigator>
+  );
+}
+
+function HistoryStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CustomerHistory" component={CustomerHistory} />
+      <Stack.Screen name="Success" component={Success} />
+      <Stack.Screen name="Chat" component={Chat} />
+      <Stack.Screen name="Notifications" component={Notifications} />
+    </Stack.Navigator>
+  );
+}
 
 function MainTabs() {
   return (
@@ -38,29 +88,29 @@ function MainTabs() {
       }}
     >
       <Tab.Screen
-        name="Home"
-        component={CustomerHome}
-        options={{ tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }}
+        name="HomeTab"
+        component={HomeStack}
+        options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }}
       />
       <Tab.Screen
-        name="PostJob"
-        component={PostJob}
-        options={{ title: 'Post Job', tabBarIcon: ({ color, size }) => <FileText color={color} size={size} /> }}
+        name="PostJobTab"
+        component={RequestStack}
+        options={{ title: 'Request', tabBarIcon: ({ color, size }) => <FileText color={color} size={size} /> }}
       />
       <Tab.Screen
-        name="JobTracking"
-        component={JobTracking}
-        options={{ title: 'Active Jobs', tabBarIcon: ({ color, size }) => <MapPin color={color} size={size} /> }}
+        name="JobTrackingTab"
+        component={TrackingStack}
+        options={{ title: 'Track', tabBarIcon: ({ color, size }) => <MapPin color={color} size={size} /> }}
       />
       <Tab.Screen
-        name="History"
-        component={CustomerHistory}
-        options={{ title: 'My Bookings', tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} /> }}
+        name="HistoryTab"
+        component={HistoryStack}
+        options={{ title: 'Bookings', tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} /> }}
       />
       <Tab.Screen
-        name="Feedback"
-        component={Feedback}
-        options={{ title: 'Review', tabBarIcon: ({ color, size }) => <Star color={color} size={size} /> }}
+        name="FeedbackTab"
+        component={Success}
+        options={{ title: 'Reviews', tabBarIcon: ({ color, size }) => <Star color={color} size={size} /> }}
       />
     </Tab.Navigator>
   );
@@ -69,13 +119,9 @@ function MainTabs() {
 export default function AppNavigator() {
   return (
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="MainTabs" screenOptions={{ headerShown: false }}>
+      <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Welcome" component={Welcome} />
         <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen name="WorkerMatching" component={WorkerMatching} />
-        <Stack.Screen name="JobTracking" component={JobTracking} />
-        <Stack.Screen name="Chat" component={Chat} />
-        <Stack.Screen name="Payment" component={Payment} />
-        <Stack.Screen name="Feedback" component={Feedback} />
       </Stack.Navigator>
     </NavigationContainer>
   );

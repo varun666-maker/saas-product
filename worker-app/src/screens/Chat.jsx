@@ -1,14 +1,16 @@
 import React, { useState, useRef } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
-import { Text, TextInput } from 'react-native-paper';
-import { Send, MessageCircle } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
+import { Text, TextInput, Surface, Avatar } from 'react-native-paper';
+import { Send, MessageCircle, Phone, Video, MoreVertical, Image as ImageIcon, Paperclip, Mic, User } from 'lucide-react-native';
 import Header from '../components/Header';
 import { MOCK_MESSAGES } from '../data/mockData';
+
+const { width } = Dimensions.get('window');
 
 export default function Chat() {
   const [messages, setMessages] = useState(MOCK_MESSAGES);
   const [input, setInput] = useState('');
-  const role = 'worker'; // Role for WorkerApp
+  const role = 'worker'; 
   const scrollViewRef = useRef();
 
   const handleSend = () => {
@@ -24,58 +26,102 @@ export default function Chat() {
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
   };
 
+  const ChatHeader = () => (
+    <View style={styles.customHeader}>
+      <View style={styles.headerUser}>
+        <View style={styles.avatarMini}>
+          <User size={20} color="#1D4ED8" />
+          <View style={styles.onlineDot} />
+        </View>
+        <View>
+          <Text style={styles.headerUserName}>Priya Mehta</Text>
+          <Text style={styles.headerUserStatus}>Homeowner • Online</Text>
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <Header
-        title={'Chat with Customer'}
+        title={""}
         showBack
-        rightAction={<MessageCircle size={20} color="#1D4ED8" />}
+        leftAction={<ChatHeader />}
+        rightAction={<TouchableOpacity style={styles.moreBtn}><MoreVertical size={20} color="#64748B" /></TouchableOpacity>}
       />
       
       <ScrollView 
         ref={scrollViewRef}
         contentContainerStyle={styles.chatList}
         onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+        showsVerticalScrollIndicator={false}
       >
+        <View style={styles.dateStamp}>
+          <Text style={styles.dateStampText}>TODAY</Text>
+        </View>
+
         {messages.map((msg) => {
           const isMe = msg.sender === role;
           return (
             <View key={msg.id} style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowOther]}>
+              {!isMe && (
+                <View style={[styles.bubbleAvatar, { backgroundColor: '#F1F5F9' }]}>
+                  <User size={14} color="#64748B" />
+                </View>
+              )}
               <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleOther]}>
                 <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextOther]}>
                   {msg.text}
                 </Text>
-                <Text style={[styles.timeText, isMe ? styles.timeTextMe : styles.timeTextOther]}>
-                  {msg.time}
-                </Text>
+                <View style={styles.bubbleFooter}>
+                  <Text style={[styles.timeText, isMe ? styles.timeTextMe : styles.timeTextOther]}>
+                    {msg.time}
+                  </Text>
+                  {isMe && <Text style={styles.seenStatus}>Seen</Text>}
+                </View>
               </View>
             </View>
           );
         })}
       </ScrollView>
 
-      <View style={styles.inputArea}>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder="Type a message..."
-          mode="outlined"
-          outlineColor="#E5E7EB"
-          activeOutlineColor="#1D4ED8"
-          style={styles.input}
-          contentStyle={styles.inputContent}
-        />
+      <Surface style={styles.premiumInputArea} elevation={4}>
+        <View style={styles.inputContainerRow}>
+          <TouchableOpacity style={styles.attachBtn}>
+            <Paperclip size={20} color="#64748B" />
+          </TouchableOpacity>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="Type your message..."
+            mode="flat"
+            style={styles.chatTextInput}
+            underlineColor="transparent"
+            activeUnderlineColor="transparent"
+            multiline
+          />
+          <TouchableOpacity style={styles.mediaIconBtn}>
+            <ImageIcon size={20} color="#64748B" />
+          </TouchableOpacity>
+        </View>
+        
         <TouchableOpacity 
-          style={[styles.sendBtn, input.trim() ? styles.sendBtnActive : styles.sendBtnInactive]} 
+          style={[styles.sendBtnPremium, input.trim() ? styles.sendActive : styles.sendInactive]} 
           onPress={handleSend}
           disabled={!input.trim()}
+          activeOpacity={0.8}
         >
-          <Send size={18} color={input.trim() ? '#FFF' : '#9CA3AF'} />
+          {input.trim() ? (
+            <Send size={20} color="#FFF" />
+          ) : (
+            <Mic size={20} color="#64748B" />
+          )}
         </TouchableOpacity>
-      </View>
+      </Surface>
     </KeyboardAvoidingView>
   );
 }
@@ -83,88 +129,207 @@ export default function Chat() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC',
+  },
+  customHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  avatarMini: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  onlineDot: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#FFF',
+  },
+  headerUser: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  headerUserName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  headerUserStatus: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreBtn: {
+    padding: 8,
   },
   chatList: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 24,
+    padding: 20,
+    gap: 16,
+    paddingBottom: 40,
+  },
+  dateStamp: {
+    alignItems: 'center',
+    marginVertical: 10,
+  },
+  dateStampText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#94A3B8',
+    letterSpacing: 1,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   messageRow: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    maxWidth: '85%',
   },
   messageRowMe: {
-    justifyContent: 'flex-end',
+    alignSelf: 'flex-end',
+    flexDirection: 'row-reverse',
   },
   messageRowOther: {
-    justifyContent: 'flex-start',
+    alignSelf: 'flex-start',
+  },
+  bubbleAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   bubble: {
-    maxWidth: '75%',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
+    paddingVertical: 12,
+    borderRadius: 24,
   },
   bubbleMe: {
     backgroundColor: '#1D4ED8',
     borderBottomRightRadius: 4,
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 2,
   },
   bubbleOther: {
     backgroundColor: '#FFF',
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
     borderBottomLeftRadius: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 1,
   },
   messageText: {
     fontSize: 14,
     lineHeight: 20,
+    fontWeight: '500',
   },
   messageTextMe: {
     color: '#FFF',
   },
   messageTextOther: {
-    color: '#1F2937',
+    color: '#1E293B',
+  },
+  bubbleFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    marginTop: 4,
   },
   timeText: {
-    fontSize: 10,
-    marginTop: 4,
+    fontSize: 9,
+    fontWeight: '600',
   },
   timeTextMe: {
     color: 'rgba(255,255,255,0.6)',
-    textAlign: 'right',
   },
   timeTextOther: {
-    color: '#9CA3AF',
-    textAlign: 'left',
+    color: '#94A3B8',
   },
-  inputArea: {
+  seenStatus: {
+    fontSize: 9,
+    color: 'rgba(255,255,255,0.5)',
+    fontWeight: '600',
+    fontStyle: 'italic',
+  },
+  premiumInputArea: {
     flexDirection: 'row',
-    padding: 12,
+    padding: 16,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 16,
     backgroundColor: '#FFF',
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
   },
-  input: {
+  inputContainerRow: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
-    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 24,
+    paddingHorizontal: 12,
+    minHeight: 52,
   },
-  inputContent: {
-    paddingHorizontal: 16,
+  attachBtn: {
+    padding: 8,
   },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  chatTextInput: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    fontSize: 14,
+    color: '#1E293B',
+    maxHeight: 100,
+  },
+  mediaIconBtn: {
+    padding: 8,
+  },
+  sendBtnPremium: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  sendBtnActive: {
+  sendActive: {
     backgroundColor: '#1D4ED8',
   },
-  sendBtnInactive: {
-    backgroundColor: '#E5E7EB',
+  sendInactive: {
+    backgroundColor: '#F1F5F9',
   },
 });

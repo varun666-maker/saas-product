@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { Text } from 'react-native-paper';
-import { Star, Zap, CheckCircle2, User } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Animated } from 'react-native';
+import { Text, Surface } from 'react-native-paper';
+import { Star, Zap, CheckCircle2, User, ChevronRight, ShieldCheck, Timer } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
@@ -9,53 +9,66 @@ import { MOCK_WORKERS } from '../data/mockData';
 
 function WorkerMatchCard({ worker, onInvite, isInvited, isInviting }) {
   return (
-    <View style={styles.card}>
-      <View style={styles.cardTop}>
-        <View style={styles.avatarBox}>
-          <User size={24} color="#1D4ED8" />
+    <Surface style={[styles.card, isInvited && styles.cardInvited]} elevation={isInvited ? 4 : 1}>
+      <View style={styles.cardHeader}>
+        <View style={styles.avatarContainer}>
+          <View style={styles.avatarMain}>
+            <User size={28} color="#1D4ED8" />
+          </View>
+          <View style={styles.onlineBadge} />
         </View>
-        <View style={styles.infoBox}>
-          <View style={styles.titleRow}>
-            <Text style={styles.name}>{worker.name}</Text>
-            <View style={styles.ratingBadge}>
-              <Star size={10} color="#047857" fill="#047857" />
+        <View style={styles.mainInfo}>
+          <View style={styles.nameRow}>
+            <Text style={styles.workerName}>{worker.name}</Text>
+            <View style={styles.ratingBox}>
+              <Star size={10} color="#F59E0B" fill="#F59E0B" />
               <Text style={styles.ratingText}>{worker.rating}</Text>
             </View>
           </View>
-          <Text style={styles.subtitle}>{worker.completedJobs} jobs completed · {worker.distance}</Text>
-
-          <View style={styles.badgesRow}>
-            {worker.badges.map((badge, i) => (
-              <View key={i} style={styles.badge}>
-                <Text style={styles.badgeText}>{badge}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.responseRow}>
-            <Zap size={12} color="#F59E0B" />
-            <Text style={styles.responseSpeed}>{worker.responseSpeed}</Text>
-          </View>
+          <Text style={styles.workerExp}>{worker.experience} Experience • {worker.distance} away</Text>
         </View>
       </View>
+
+      <View style={styles.statsBar}>
+        <View style={styles.statItemMini}>
+          <CheckCircle2 size={12} color="#059669" />
+          <Text style={styles.statTextMini}>{worker.completedJobs} Jobs</Text>
+        </View>
+        <View style={styles.statItemMini}>
+          <Timer size={12} color="#3B82F6" />
+          <Text style={styles.statTextMini}>{worker.responseSpeed}</Text>
+        </View>
+      </View>
+
+      <View style={styles.tagsContainer}>
+        {worker.badges.slice(0, 2).map((badge, i) => (
+          <View key={i} style={styles.tag}>
+            <Text style={styles.tagText}>{badge}</Text>
+          </View>
+        ))}
+      </View>
+
       <TouchableOpacity
-        style={[styles.inviteBtn, isInvited && styles.invitedBtn]}
+        style={[styles.actionBtn, isInvited && styles.btnSuccess]}
         onPress={() => !isInvited && !isInviting && onInvite(worker)}
         disabled={isInvited || isInviting}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        activeOpacity={0.8}
       >
         {isInviting ? (
           <ActivityIndicator size="small" color="#FFF" />
         ) : isInvited ? (
-          <View style={styles.statusRow}>
-            <CheckCircle2 size={16} color="#FFF" />
-            <Text style={styles.invitedBtnText}>Invited</Text>
+          <View style={styles.btnContent}>
+            <CheckCircle2 size={18} color="#FFF" />
+            <Text style={styles.btnLabel}>Invitation Sent</Text>
           </View>
         ) : (
-          <Text style={styles.inviteBtnText}>Invite Worker</Text>
+          <View style={styles.btnContent}>
+            <Text style={styles.btnLabel}>Select & Invite Professional</Text>
+            <ChevronRight size={18} color="#FFF" />
+          </View>
         )}
       </TouchableOpacity>
-    </View>
+    </Surface>
   );
 }
 
@@ -65,6 +78,19 @@ export default function WorkerMatching() {
   const [visibleWorkers, setVisibleWorkers] = useState([]);
   const [invitedWorkers, setInvitedWorkers] = useState([]);
   const [invitingId, setInvitingId] = useState(null);
+  
+  const scanAnim = React.useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (isSearching) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(scanAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
+          Animated.timing(scanAnim, { toValue: 0, duration: 0, useNativeDriver: true }),
+        ])
+      ).start();
+    }
+  }, [isSearching]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -74,49 +100,57 @@ export default function WorkerMatching() {
           setVisibleWorkers(prev => [...prev, worker]);
         }, i * 300);
       });
-    }, 2000);
+    }, 3000);
     return () => clearTimeout(timer);
   }, []);
 
   const handleInvite = (worker) => {
     setInvitingId(worker.id);
-    
-    // Simulate invitation process
     setTimeout(() => {
       setInvitingId(null);
       setInvitedWorkers(prev => [...prev, worker.id]);
-      
-      // Navigate to JobTracking after a short delay to show the "Invited" state
       setTimeout(() => {
         navigation.navigate('JobTracking', { 
           workerId: worker.id,
           workerName: worker.name
         });
-      }, 1200);
-    }, 800);
+      }, 1500);
+    }, 1200);
   };
 
   return (
     <Layout>
-      <Header title="Find Workers" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <Header title="Matching Professional" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {isSearching ? (
-          <View style={styles.searchingContainer}>
-            <View style={styles.loaderCircle}>
-              <ActivityIndicator size="large" color="#1D4ED8" />
+          <View style={styles.loaderArea}>
+            <View style={styles.radarContainer}>
+              <Animated.View style={[styles.scanLine, {
+                transform: [{ translateY: scanAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 200]
+                }) }]
+              }]} />
+              <View style={styles.radarCircle}>
+                <Zap size={32} color="#1D4ED8" />
+              </View>
             </View>
-            <Text style={styles.searchingTitle}>Finding nearby workers...</Text>
-            <Text style={styles.searchingSubtitle}>Matching your job with skilled professionals</Text>
+            <Text style={styles.loaderTitle}>Searching AI Matching...</Text>
+            <Text style={styles.loaderSubtitle}>Scanning 250+ vetted professionals in your area for the perfect fit.</Text>
+            
+            <View style={styles.trustBadge}>
+              <ShieldCheck size={14} color="#059669" />
+              <Text style={styles.trustText}>BACKGROUND CHECKED & INSURED PROS</Text>
+            </View>
           </View>
         ) : (
-          <View>
-            <View style={styles.successBanner}>
-              <CheckCircle2 size={18} color="#059669" />
-              <Text style={styles.successText}>
-                {visibleWorkers.length} workers found near you
-              </Text>
+          <View style={styles.resultsArea}>
+            <View style={styles.resultsHeader}>
+              <Text style={styles.resultsTitle}>Top Matches Found</Text>
+              <Text style={styles.resultsSubtitle}>Based on skill level, availability, and vicinity.</Text>
             </View>
-            <View style={{ gap: 12 }}>
+            
+            <View style={styles.workerList}>
               {visibleWorkers.map(worker => (
                 <WorkerMatchCard 
                   key={worker.id} 
@@ -136,165 +170,225 @@ export default function WorkerMatching() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
     flexGrow: 1,
+    paddingBottom: 40,
   },
-  searchingContainer: {
+  loaderArea: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 60,
+    padding: 30,
+    marginTop: 40,
   },
-  loaderCircle: {
-    width: 80,
-    height: 80,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 40,
+  radarContainer: {
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#F0F7FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-  },
-  searchingTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  searchingSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#ECFDF5',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-    marginBottom: 16,
-  },
-  successText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#047857',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  avatarBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoBox: {
-    flex: 1,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  name: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  ratingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 12,
-    gap: 2,
-  },
-  ratingText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#047857',
-  },
-  subtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
-  },
-  badge: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#DBEAFE',
+    marginBottom: 32,
+    position: 'relative',
   },
-  badgeText: {
+  scanLine: {
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+    height: 40,
+    backgroundColor: 'rgba(29, 78, 216, 0.15)',
+    zIndex: 2,
+  },
+  radarCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  loaderTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#111827',
+    textAlign: 'center',
+  },
+  loaderSubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 10,
+    lineHeight: 20,
+  },
+  trustBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginTop: 40,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+  trustText: {
     fontSize: 10,
-    fontWeight: '500',
-    color: '#1E40AF',
+    fontWeight: '800',
+    color: '#047857',
+    letterSpacing: 0.5,
   },
-  responseRow: {
+  resultsArea: {
+    padding: 20,
+  },
+  resultsHeader: {
+    marginBottom: 24,
+  },
+  resultsTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#111827',
+  },
+  resultsSubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    marginTop: 4,
+  },
+  workerList: {
+    gap: 20,
+  },
+  card: {
+    backgroundColor: '#FFF',
+    borderRadius: 28,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  cardInvited: {
+    borderColor: '#D1FAE5',
+    backgroundColor: '#F0FFF4',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 20,
+  },
+  avatarContainer: {
+    position: 'relative',
+  },
+  avatarMain: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  onlineBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#10B981',
+    borderWidth: 3,
+    borderColor: '#FFF',
+  },
+  mainInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  workerName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  ratingBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 8,
+    backgroundColor: '#FFFBEB',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
-  responseSpeed: {
-    fontSize: 10,
-    color: '#9CA3AF',
+  ratingText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D97706',
   },
-  inviteBtn: {
-    backgroundColor: '#1D4ED8',
-    paddingVertical: 14,
-    borderRadius: 16,
-    alignItems: 'center',
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
+  workerExp: {
+    fontSize: 13,
+    color: '#94A3B8',
+    fontWeight: '500',
   },
-  inviteBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
+  statsBar: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 16,
   },
-  invitedBtn: {
-    backgroundColor: '#059669', // Emerald 600
-    borderColor: '#059669',
-  },
-  invitedBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  statusRow: {
+  statItemMini: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+  },
+  statTextMini: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  tagsContainer: {
+    flexDirection: 'row',
     gap: 8,
+    marginBottom: 24,
+  },
+  tag: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  tagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  actionBtn: {
+    backgroundColor: 'rgba(29, 78, 216, 0.56)',
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  btnSuccess: {
+    backgroundColor: 'rgba(29, 78, 216, 0.56)',
+    shadowColor: '#1D4ED8',
+  },
+  btnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  btnLabel: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '800',
   },
 });

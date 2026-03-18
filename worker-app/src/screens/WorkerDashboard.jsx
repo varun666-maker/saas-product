@@ -1,89 +1,139 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, Surface } from 'react-native-paper';
-import { Star, TrendingUp, Clock, Eye, Briefcase, ClipboardList, Store, Wallet } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { Text, Surface, Divider } from 'react-native-paper';
+import { Star, TrendingUp, Clock, Eye, Briefcase, ClipboardList, Store, Wallet, ChevronRight, Zap, Award, Target, Trophy, Heart, ShieldCheck, Navigation, ArrowUpRight } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 
-// Mock data for worker
+const { width } = Dimensions.get('window');
+
 const earnings = {
   today: 2450,
   monthly: 28500,
   weekly: [1200, 1800, 2100, 950, 2450, 1600, 0],
-  weekLabels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  weekLabels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
 };
 
 const workerStats = {
   rating: 4.8,
   acceptanceRate: 92,
   missedJobs: 3,
-  responseTime: '2 min avg',
+  responseTime: '2m avg',
+  level: 'Elite Provider',
+  impact: '450+ Homes Served',
 };
 
-function EarningsCard({ today, monthly }) {
+function ProfessionalGrowthChart({ data, labels }) {
+  const maxVal = Math.max(...data, 1);
   return (
-    <View style={styles.earningsCard}>
-      <View style={styles.earningsCircle} />
-      <Text style={styles.earningsLabel}>Today's Earnings</Text>
-      <Text style={styles.earningsAmount}>₹{today.toLocaleString()}</Text>
-      <View style={styles.earningsBadge}>
-        <Text style={styles.earningsBadgeText}>This month: ₹{monthly.toLocaleString()}</Text>
+    <View style={styles.chartWrapper}>
+      <View style={styles.chartContainer}>
+        {data.map((val, i) => (
+          <View key={i} style={styles.chartCol}>
+            {val > 0 && (
+              <Text style={[styles.barAmountText, i === 4 && styles.barAmountActive]}>
+                ₹{val >= 1000 ? `${(val/1000).toFixed(1)}k` : val}
+              </Text>
+            )}
+            <View style={styles.barWrapper}>
+              <View 
+                style={[
+                  styles.chartBar, 
+                  { height: `${(val / maxVal) * 100}%` },
+                  i === 4 && styles.chartBarActive
+                ]} 
+              />
+            </View>
+            <Text style={[styles.chartLabel, i === 4 && styles.chartLabelActive]}>{labels[i]}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-function WeeklyGraph({ data, labels }) {
-  const max = Math.max(...data);
-
+function EmotionalHero({ today }) {
   return (
-    <Surface style={styles.graphCard} elevation={1}>
-      <View style={styles.graphHeader}>
-        <TrendingUp size={16} color="#1D4ED8" />
-        <Text style={styles.graphTitle}>Weekly Earnings</Text>
+    <Surface style={styles.emotionalHero} elevation={8}>
+      <View style={styles.heroGlow1} />
+      <View style={styles.heroGlow2} />
+      
+      <View style={styles.heroTopRow}>
+        <View style={styles.badgePro}>
+          <ShieldCheck size={14} color="#FFF" />
+          <Text style={styles.badgeProText}>VERIFIED EXPERT</Text>
+        </View>
+        <Text style={styles.impactText}>{workerStats.impact}</Text>
       </View>
-      <View style={styles.graphArea}>
-        {data.map((val, i) => {
-          const heightPercent = max > 0 ? Math.max((val / max) * 100, val > 0 ? 5 : 0) : 0;
-          const isHighest = val === max && max > 0;
-          return (
-            <View key={i} style={styles.barContainer}>
-              <Text style={styles.barLabelText}>₹{val}</Text>
-              <View style={[styles.barFill, { height: `${heightPercent}%`, backgroundColor: isHighest ? '#10B981' : '#1D4ED8' }]} />
-            </View>
-          );
-        })}
+
+      <View style={styles.heroCenter}>
+        <View style={styles.welcomeInfo}>
+          <Text style={styles.welcomeGreeting}>Great work, Ramesh!</Text>
+          <Text style={styles.welcomeSub}>You are bringing peace of mind to homes today.</Text>
+        </View>
+        <View style={styles.earningsBoxMini}>
+          <Text style={styles.miniLabel}>EARNED TODAY</Text>
+          <Text style={styles.miniVal}>₹{today.toLocaleString()}</Text>
+        </View>
       </View>
-      <View style={styles.graphLabelsArea}>
-        {labels.map((label, i) => (
-          <Text key={i} style={styles.graphLabel}>{label}</Text>
-        ))}
+
+      <TouchableOpacity style={styles.payoutActionBtn}>
+        <View style={styles.payoutIconBox}><Wallet size={20} color="#1D4ED8" /></View>
+        <View style={styles.payoutInfo}>
+          <Text style={styles.payoutTitle}>Withdraw Balance</Text>
+          <Text style={styles.payoutSub}>Instant settlement available</Text>
+        </View>
+        <ChevronRight size={18} color="rgba(255,255,255,0.4)" />
+      </TouchableOpacity>
+    </Surface>
+  );
+}
+
+function EarningsOverview() {
+  return (
+    <Surface style={styles.premiumOverviewCard} elevation={2}>
+      <View style={styles.overviewHeader}>
+        <View>
+          <Text style={styles.overviewMainLabel}>Weekly Performance</Text>
+          <Text style={styles.overviewSubLabel}>Tracking your professional growth</Text>
+        </View>
+        <View style={styles.monthlyBadge}>
+          <ArrowUpRight size={14} color="#10B981" />
+          <Text style={styles.monthlyVal}>₹{earnings.monthly.toLocaleString()}</Text>
+        </View>
+      </View>
+
+      <ProfessionalGrowthChart data={earnings.weekly} labels={earnings.weekLabels} />
+      
+      <Divider style={styles.overviewDivider} />
+      
+      <View style={styles.overviewFooter}>
+        <View style={styles.footerStat}>
+          <Text style={styles.footerStatVal}>₹{Math.round(earnings.monthly / 30)}</Text>
+          <Text style={styles.footerStatLabel}>AVG. DAILY</Text>
+        </View>
+        <View style={styles.vDividerSmall} />
+        <View style={styles.footerStat}>
+          <Text style={styles.footerStatVal}>+12%</Text>
+          <Text style={styles.footerStatLabel}>VS LAST WEEK</Text>
+        </View>
       </View>
     </Surface>
   );
 }
 
-function StatsCard({ stats }) {
-  const items = [
-    { label: 'Rating', value: stats.rating, Icon: Star, bg: '#FFFBEB', text: '#B45309', iconColor: '#F59E0B' },
-    { label: 'Acceptance', value: `${stats.acceptanceRate}%`, Icon: TrendingUp, bg: '#ECFDF5', text: '#047857', iconColor: '#10B981' },
-    { label: 'Missed', value: stats.missedJobs, Icon: Eye, bg: '#FEF2F2', text: '#B91C1C', iconColor: '#EF4444' },
-    { label: 'Response', value: stats.responseTime, Icon: Clock, bg: '#EFF6FF', text: '#1D4ED8', iconColor: '#3B82F6' },
-  ];
-
+function PrideCard() {
   return (
-    <View style={styles.statsGrid}>
-      {items.map((item, i) => (
-        <Surface key={i} style={[styles.statBox, { backgroundColor: item.bg }]} elevation={0}>
-          <View style={styles.statHeader}>
-            <item.Icon size={14} color={item.iconColor} fill={item.label === 'Rating' ? item.iconColor : 'none'} />
-            <Text style={[styles.statLabel, { color: item.text }]}>{item.label}</Text>
-          </View>
-          <Text style={[styles.statValue, { color: item.text }]}>{item.value}</Text>
-        </Surface>
-      ))}
-    </View>
+    <Surface style={styles.prideCard} elevation={2}>
+      <View style={styles.prideIcon}>
+        <Heart size={20} color="#E11D48" fill="#E11D48" />
+      </View>
+      <View style={styles.prideContent}>
+        <Text style={styles.prideTitle}>Pride in Every Task</Text>
+        <Text style={styles.prideSub}>Your 4.9 rating this week shows how much customers value your skills.</Text>
+      </View>
+    </Surface>
   );
 }
 
@@ -92,36 +142,84 @@ export default function WorkerDashboard() {
 
   return (
     <Layout>
-      <Header title="Dashboard" />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <EarningsCard today={earnings.today} monthly={earnings.monthly} />
+      <Header title="Your Professional Hub" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        
+        <EmotionalHero today={earnings.today} />
 
-        <WeeklyGraph data={earnings.weekly} labels={earnings.weekLabels} />
+        <EarningsOverview />
 
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.categoriesGrid}>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('JobFeed')} activeOpacity={0.7}>
-              <View style={[styles.iconContainer, { backgroundColor: '#EFF6FF' }]}><Briefcase size={22} color="#1D4ED8" /></View>
-              <Text style={styles.categoryName}>Find Jobs</Text>
+        <PrideCard />
+
+        {/* Business Hub - Grid with Emotional Icons */}
+        <View style={styles.hubSection}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.hubTitle}>Service Marketplace</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('JobFeed')}>
+              <Text style={styles.viewAllText}>Browse Jobs</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('ActiveJob')} activeOpacity={0.7}>
-              <View style={[styles.iconContainer, { backgroundColor: '#ECFDF5' }]}><ClipboardList size={22} color="#059669" /></View>
-              <Text style={styles.categoryName}>Active</Text>
+          </View>
+          
+          <View style={styles.bentoGrid}>
+            <TouchableOpacity 
+              style={[styles.bentoItem, { flex: 2, backgroundColor: '#EFF6FF' }]}
+              onPress={() => navigation.navigate('JobFeed')}
+            >
+              <View style={[styles.bentoIconBox, { backgroundColor: '#1D4ED8' }]}><Briefcase size={22} color="#FFF" /></View>
+              <View>
+                <Text style={styles.bentoTitle}>New Opportunities</Text>
+                <Text style={styles.bentoSub}>Jobs matching your expertise</Text>
+              </View>
+              <View style={styles.bentoActiveBadge}><Text style={styles.activeText}>12 LIVE</Text></View>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('PartnerStores')} activeOpacity={0.7}>
-              <View style={[styles.iconContainer, { backgroundColor: '#FFFBEB' }]}><Store size={22} color="#D97706" /></View>
-              <Text style={styles.categoryName}>Stores</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('Wallet')} activeOpacity={0.7}>
-              <View style={[styles.iconContainer, { backgroundColor: '#FEF2F2' }]}><Wallet size={22} color="#DC2626" /></View>
-              <Text style={styles.categoryName}>Wallet</Text>
-            </TouchableOpacity>
+
+            <View style={styles.bentoCol}>
+              <TouchableOpacity 
+                style={[styles.bentoItemSmall, { backgroundColor: '#F0FDF4' }]}
+                onPress={() => navigation.getParent().navigate('JobFeed', { screen: 'ActiveJob' })}
+              >
+                <Clock size={20} color="#15803D" />
+                <Text style={styles.bentoLabelSmall}>Active Operation</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.bentoItemSmall, { backgroundColor: '#FFFBEB' }]}
+                onPress={() => navigation.navigate('PartnerStores')}
+              >
+                <Store size={20} color="#D97706" />
+                <Text style={styles.bentoLabelSmall}>Partner Stores</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
-        <StatsCard stats={workerStats} />
+        {/* Growth Statistics */}
+        <View style={styles.insightsSection}>
+          <Text style={styles.hubTitle}>Growth Insights</Text>
+          <View style={styles.statsRow}>
+            <Surface style={styles.statSquare} elevation={1}>
+              <Trophy size={20} color="#F59E0B" />
+              <Text style={styles.statVal}>Elite</Text>
+              <Text style={styles.statLabel}>STATUS</Text>
+            </Surface>
+            <Surface style={styles.statSquare} elevation={1}>
+              <TrendingUp size={20} color="#10B981" />
+              <Text style={styles.statVal}>92%</Text>
+              <Text style={styles.statLabel}>SUCCESS</Text>
+            </Surface>
+            <Surface style={styles.statSquare} elevation={1}>
+              <Navigation size={20} color="#3B82F6" />
+              <Text style={styles.statVal}>2m</Text>
+              <Text style={styles.statLabel}>RESPONSE</Text>
+            </Surface>
+          </View>
+        </View>
+
+        <Surface style={styles.empowermentBanner} elevation={0}>
+          <ShieldCheck size={20} color="#059669" />
+          <Text style={styles.empowermentText}>Your skills are your assets. We protect every transaction you make.</Text>
+        </Surface>
+
+        <View style={{ height: 100 }} />
       </ScrollView>
     </Layout>
   );
@@ -129,186 +227,419 @@ export default function WorkerDashboard() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 80,
+    padding: 20,
+    gap: 24,
   },
-  earningsCard: {
-    backgroundColor: '#1E3A8A', // Deep premium blue
-    borderRadius: 24,
+  emotionalHero: {
+    backgroundColor: '#1E1B4B',
+    borderRadius: 36,
     padding: 28,
     overflow: 'hidden',
-    shadowColor: '#1E3A8A',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
+    position: 'relative',
+    shadowColor: '#1E1B4B',
+    shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
   },
-  earningsCircle: {
+  heroGlow1: {
     position: 'absolute',
-    top: -20,
-    right: -20,
+    top: -60,
+    right: -60,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(99, 102, 241, 0.12)',
+  },
+  heroGlow2: {
+    position: 'absolute',
+    bottom: -40,
+    left: -20,
     width: 120,
     height: 120,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 60,
+    backgroundColor: 'rgba(59, 130, 246, 0.08)',
   },
-  earningsLabel: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  earningsAmount: {
-    color: '#FFF',
-    fontSize: 40,
-    fontWeight: 'bold',
-    marginTop: 4,
-    textShadowColor: 'rgba(0,0,0,0.15)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
-  earningsBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 16,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  earningsBadgeText: {
-    color: '#FFF',
-    fontSize: 12,
-  },
-  graphCard: {
-    padding: 20,
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    shadowColor: '#1E293B',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  graphHeader: {
+  heroTopRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
+    marginBottom: 24,
   },
-  graphTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  graphArea: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 120,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-    gap: 4,
-  },
-  barContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    height: '100%',
-  },
-  barLabelText: {
-    fontSize: 9,
-    fontWeight: '500',
-    color: '#6B7280',
-    marginBottom: 4,
-  },
-  barFill: {
-    width: '100%',
-    backgroundColor: '#1D4ED8',
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-  },
-  graphLabelsArea: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  graphLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 10,
-    color: '#9CA3AF',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'space-between',
-  },
-  statBox: {
-    width: '48%',
-    padding: 16,
-    borderRadius: 16,
-  },
-  statHeader: {
+  badgePro: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 8,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    opacity: 0.8,
+  badgeProText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#FFF',
+    letterSpacing: 0.5,
   },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  impactText: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.5)',
+    fontWeight: '800',
+    textTransform: 'uppercase',
   },
-  section: {
-    marginTop: 8,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 12,
-  },
-  categoriesGrid: {
+  heroCenter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
+    alignItems: 'flex-end',
+    marginBottom: 32,
   },
-  categoryCard: {
+  welcomeInfo: {
     flex: 1,
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    borderRadius: 16,
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  welcomeGreeting: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#FFF',
+    letterSpacing: -0.5,
+  },
+  welcomeSub: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.6)',
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  earningsBoxMini: {
+    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    padding: 16,
+    borderRadius: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.2)',
+  },
+  miniLabel: {
+    fontSize: 8,
+    fontWeight: '900',
+    color: '#93C5FD',
+    letterSpacing: 0.5,
+  },
+  miniVal: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFF',
+    marginTop: 4,
+  },
+  payoutActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    padding: 16,
+    borderRadius: 24,
+    gap: 16,
+  },
+  payoutIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryName: {
-    fontSize: 11,
+  payoutInfo: {
+    flex: 1,
+  },
+  payoutTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  payoutSub: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  premiumOverviewCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  overviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 32,
+  },
+  overviewMainLabel: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  overviewSubLabel: {
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  monthlyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  monthlyVal: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#059669',
+  },
+  chartWrapper: {
+    height: 140,
+    justifyContent: 'flex-end',
+    marginBottom: 8,
+  },
+  chartContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    height: '100%',
+  },
+  chartCol: {
+    alignItems: 'center',
+    width: (width - 112) / 7,
+    gap: 8,
+  },
+  barAmountText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    marginBottom: 4,
+  },
+  barAmountActive: {
+    color: '#1D4ED8',
+    fontWeight: '900',
+  },
+  barWrapper: {
+    height: 80,
+    width: 8,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 4,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  chartBar: {
+    width: '100%',
+    backgroundColor: '#CBD5E1',
+    borderRadius: 4,
+  },
+  chartBarActive: {
+    backgroundColor: '#1D4ED8',
+  },
+  chartLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#94A3B8',
+  },
+  chartLabelActive: {
+    color: '#1E293B',
+    fontWeight: '900',
+  },
+  overviewDivider: {
+    marginVertical: 24,
+    backgroundColor: '#F1F5F9',
+  },
+  overviewFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 24,
+  },
+  footerStat: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  footerStatVal: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  footerStatLabel: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 1,
+  },
+  vDividerSmall: {
+    width: 1,
+    height: 20,
+    backgroundColor: '#E2E8F0',
+  },
+  prideCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 28,
+    padding: 20,
+    gap: 16,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  prideIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#FFF1F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prideContent: {
+    flex: 1,
+    gap: 2,
+  },
+  prideTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  prideSub: {
+    fontSize: 13,
+    color: '#64748B',
     fontWeight: '500',
-    color: '#374151',
+    lineHeight: 18,
+  },
+  hubSection: {
+    gap: 20,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  hubTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#111827',
+    letterSpacing: -0.5,
+  },
+  viewAllText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1D4ED8',
+  },
+  bentoGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  bentoItem: {
+    borderRadius: 32,
+    padding: 24,
+    gap: 20,
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: 'rgba(29, 78, 216, 0.05)',
+  },
+  bentoIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  bentoTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E3A8A',
+  },
+  bentoSub: {
+    fontSize: 12,
+    color: '#1D4ED8',
+    opacity: 0.7,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  bentoActiveBadge: {
+    backgroundColor: '#1E1B4B',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+  },
+  activeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFF',
+  },
+  bentoCol: {
+    flex: 1.2,
+    gap: 12,
+  },
+  bentoItemSmall: {
+    flex: 1,
+    borderRadius: 24,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  bentoLabelSmall: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#475569',
     textAlign: 'center',
+  },
+  insightsSection: {
+    gap: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  statSquare: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    paddingVertical: 20,
+    borderRadius: 24,
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  statVal: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  statLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 1,
+  },
+  empowermentBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    padding: 24,
+    borderRadius: 32,
+    gap: 16,
+    borderWidth: 1.5,
+    borderColor: '#DCFCE7',
+  },
+  empowermentText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#15803D',
+    lineHeight: 18,
   },
 });

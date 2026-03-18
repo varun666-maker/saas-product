@@ -1,35 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, Surface, Modal, Portal, Button } from 'react-native-paper';
-import { Star, MessageCircle, User, CheckCircle2, Clock, ClipboardList, Ban } from 'lucide-react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { Text, Surface, Modal, Portal, Button, Divider } from 'react-native-paper';
+import { Star, MessageCircle, User, CheckCircle2, Clock, ClipboardList, Ban, Navigation, MapPin, ShieldCheck, Heart } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { MOCK_JOBS } from '../data/mockData';
 
-function WorkerInfoCard({ worker, onChat }) {
+function ProInfoCard({ worker, onChat }) {
   if (!worker) return null;
   return (
-    <Surface style={styles.workerCard} elevation={1}>
-      <View style={styles.avatarBox}>
-        <User size={26} color="#1D4ED8" />
-      </View>
-      <View style={styles.workerInfo}>
-        <Text style={styles.workerName}>{worker.name}</Text>
-        <View style={styles.ratingRow}>
-          <Star size={12} color="#FBBF24" fill="#FBBF24" />
-          <Text style={styles.ratingText}>{worker.rating} · {worker.completedJobs} jobs</Text>
+    <Surface style={styles.proCard} elevation={2}>
+      <View style={styles.proAvatarContainer}>
+        <View style={styles.proAvatar}>
+          <User size={28} color="#1D4ED8" />
         </View>
-        <Text style={styles.phoneText}>{worker.phone}</Text>
+        <ShieldCheck size={18} color="#10B981" style={styles.verifiedIcon} />
       </View>
-      <TouchableOpacity style={styles.chatBtn} onPress={onChat}>
-        <MessageCircle size={20} color="#1D4ED8" />
+      <View style={styles.proInfo}>
+        <Text style={styles.proName}>{worker.name}</Text>
+        <View style={styles.proRatingRow}>
+          <Star size={12} color="#F59E0B" fill="#F59E0B" />
+          <Text style={styles.proRatingText}>{worker.rating} • Top Rated Pro</Text>
+        </View>
+        <Text style={styles.proMeta}>Arriving with official tool kit</Text>
+      </View>
+      <TouchableOpacity style={styles.commBtn} onPress={onChat}>
+        <MessageCircle size={22} color="#FFF" />
       </TouchableOpacity>
     </Surface>
   );
 }
 
-function ETATimer({ minutes }) {
+function ArrivalCountdown({ minutes }) {
   const [timeLeft, setTimeLeft] = useState(minutes * 60);
 
   useEffect(() => {
@@ -43,208 +46,175 @@ function ETATimer({ minutes }) {
   const secs = timeLeft % 60;
 
   return (
-    <View style={styles.etaCard}>
-      <View style={styles.etaHeader}>
-        <Clock size={16} color="rgba(255,255,255,0.8)" />
-        <Text style={styles.etaTitle}>Estimated Arrival</Text>
+    <Surface style={styles.countdownCard} elevation={4}>
+      <View style={styles.countdownHeader}>
+        <Navigation size={16} color="#FFF" />
+        <Text style={styles.countdownTitle}>PRO EN ROUTE</Text>
       </View>
-      <Text style={styles.timerText}>
+      <Text style={styles.countdownTimer}>
         {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
       </Text>
-      <Text style={styles.etaSubtitle}>Worker is on the way</Text>
-    </View>
-  );
-}
-
-function JobTimeline({ steps, currentStep, customerConfirmed }) {
-  return (
-    <Surface style={styles.timelineCard} elevation={1}>
-      <Text style={styles.timelineTitle}>Job Progress</Text>
-      <View style={styles.timelineContainer}>
-        {steps.map((step, i) => {
-          // If customer has confirmed, EVERYTHING is completed.
-          // Otherwise, steps before the current step are completed.
-          const isCompleted = customerConfirmed ? true : i < currentStep;
-          
-          // Current step is the active one, UNLESS customer confirmed (then none are "in progress")
-          const isCurrent = !customerConfirmed && i === currentStep;
-
-          return (
-            <View key={i} style={styles.timelineItem}>
-              <View style={styles.timelineNodeBox}>
-                <View style={[
-                  styles.nodePoint,
-                  isCompleted ? styles.nodeCompleted : styles.nodePending,
-                  isCurrent && styles.nodeCurrent
-                ]}>
-                  {isCompleted ? (
-                    <CheckCircle2 size={14} color="#FFF" />
-                  ) : (
-                    <Text style={styles.nodeText}>{i + 1}</Text>
-                  )}
-                </View>
-                {i < steps.length - 1 && (
-                  <View style={[styles.nodeLine, isCompleted || (isCurrent && i < currentStep) ? styles.lineCompleted : styles.linePending]} />
-                )}
-              </View>
-              <View style={styles.timelineContent}>
-                <Text style={[styles.stepText, isCompleted ? styles.stepTextCompleted : styles.stepTextPending]}>
-                  {step}
-                </Text>
-                {isCurrent && (
-                  <Text style={styles.inProgressText}>
-                    {i === steps.length - 1 ? "Waiting for your confirmation..." : "In progress..."}
-                  </Text>
-                )}
-              </View>
-            </View>
-          );
-        })}
+      <View style={styles.countdownFooter}>
+        <MapPin size={12} color="rgba(255,255,255,0.7)" />
+        <Text style={styles.countdownMeta}>Currently 1.2km away from your home</Text>
       </View>
     </Surface>
   );
 }
 
+function ModernTimeline({ steps, currentStep, customerConfirmed }) {
+  return (
+    <View style={styles.modernTimeline}>
+      <Text style={styles.timelineHeading}>Live Progress Tracking</Text>
+      <View style={styles.timelineBody}>
+        {steps.map((step, i) => {
+          const isCompleted = customerConfirmed ? true : i < currentStep;
+          const isCurrent = !customerConfirmed && i === currentStep;
+          const isLast = i === steps.length - 1;
+
+          return (
+            <View key={i} style={styles.modernTimelineItem}>
+              <View style={styles.modernNodeCol}>
+                <View style={[
+                  styles.modernNode,
+                  isCompleted ? styles.modernNodeDone : isCurrent ? styles.modernNodeCurrent : styles.modernNodeNext
+                ]}>
+                  {isCompleted ? <CheckCircle2 size={16} color="#FFF" /> : <View style={styles.nodeInnerDot} />}
+                </View>
+                {!isLast && <View style={[styles.modernLine, isCompleted ? styles.lineDone : styles.lineNext]} />}
+              </View>
+              <View style={styles.modernContent}>
+                <Text style={[styles.modernStepTitle, isCompleted || isCurrent ? styles.titleActive : styles.titlePending]}>
+                  {step}
+                </Text>
+                {isCurrent && (
+                  <View style={styles.activeStatusBadge}>
+                    <Text style={styles.activeStatusText}>
+                      {i === steps.length - 1 ? "Pending Confirmation" : "In Progress"}
+                    </Text>
+                  </View>
+                )}
+                {isCompleted && <Text style={styles.completedTime}>Completed at {12 + i}:30 PM</Text>}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export default function JobTracking() {
   const navigation = useNavigation();
-  const [activeJob, setActiveJob] = useState(MOCK_JOBS[0]); // Simulate active job context
-
-  if (!activeJob) {
-    return (
-      <Layout>
-        <Header title="Job Status" showBack />
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconBox}>
-            <ClipboardList size={32} color="#9CA3AF" />
-          </View>
-          <Text style={styles.emptyText}>No active jobs</Text>
-        </View>
-      </Layout>
-    );
-  }
-
-  const [customerConfirmed, setCustomerConfirmed] = useState(false);
+  const [activeJob, setActiveJob] = useState(MOCK_JOBS[0]);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState(null);
+  const [customerConfirmed, setCustomerConfirmed] = useState(false);
 
   const CANCEL_REASONS = [
-    'Found another provider',
-    'Changed my mind',
-    'Pricing is too high',
-    'Worker is not responding',
+    'Worker delay too high',
+    'Self repair attempted',
+    'Personal emergency',
     'Other'
   ];
 
   const handleCancel = () => {
     setShowCancelModal(false);
-    // In a real app we would update the store
-    alert('Job cancelled. Returning to home...');
     navigation.navigate('Home');
+  };
+
+  const simulateNext = () => {
+    if (activeJob.currentStep < 4) {
+      setActiveJob({ ...activeJob, currentStep: activeJob.currentStep + 1 });
+    }
   };
 
   return (
     <Layout>
-      <Header title="Job Status" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <WorkerInfoCard 
+      <Header title="SafeHome Tracking" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        
+        <View style={styles.heartBanner}>
+          <Heart size={14} color="#F43F5E" fill="#F43F5E" />
+          <Text style={styles.heartText}>Your home safety is our top priority</Text>
+        </View>
+
+        <ProInfoCard 
           worker={activeJob.worker} 
           onChat={() => navigation.navigate('Chat', { workerName: activeJob.worker?.name })} 
         />
 
         {activeJob.currentStep >= 1 && activeJob.currentStep < 4 && (
-          <ETATimer minutes={15} />
+          <ArrivalCountdown minutes={15} />
         )}
 
-        <JobTimeline steps={activeJob.timeline} currentStep={activeJob.currentStep} customerConfirmed={customerConfirmed} />
+        <Surface style={styles.progressContainer} elevation={1}>
+          <ModernTimeline steps={activeJob.timeline} currentStep={activeJob.currentStep} customerConfirmed={customerConfirmed} />
+        </Surface>
 
         {activeJob.currentStep < 4 ? (
-          <TouchableOpacity style={styles.actionBtnDark} onPress={simulateNext}>
-            <Text style={styles.actionBtnTextDark}>
-              {activeJob.currentStep === 3 ? 'Worker: Signal Job Done' : 'Simulate Next Step →'}
+          <TouchableOpacity style={styles.simBtn} onPress={simulateNext}>
+            <Text style={styles.simBtnText}>
+              {activeJob.currentStep === 3 ? 'Sync Worker Status Done' : 'Next Step (Simulation)'}
             </Text>
           </TouchableOpacity>
         ) : !customerConfirmed ? (
-          <TouchableOpacity style={styles.actionBtnConfirm} onPress={() => setCustomerConfirmed(true)}>
-            <CheckCircle2 size={18} color="#FFF" />
-            <Text style={styles.actionBtnTextPrimary}>Confirm Work is Completed</Text>
+          <TouchableOpacity style={styles.confirmBtn} onPress={() => setCustomerConfirmed(true)}>
+            <View style={styles.confirmIconBox}><CheckCircle2 size={24} color="#FFF" /></View>
+            <View>
+              <Text style={styles.confirmBtnTitle}>Confirm Work is Completed</Text>
+              <Text style={styles.confirmBtnSub}>Verify the results before payment</Text>
+            </View>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={styles.actionBtnPrimary}
-            onPress={() => navigation.navigate('Payment', { job: activeJob })}
+            style={styles.payBtnMain}
+            onPress={() => navigation.navigate('ConfirmPayment', { job: activeJob })}
           >
-            <Text style={styles.actionBtnTextPrimary}>Proceed to Payment →</Text>
+            <Text style={styles.payBtnText}>Proceed to Secure Payment</Text>
+            <ShieldCheck size={20} color="#FFF" />
           </TouchableOpacity>
         )}
 
         {!customerConfirmed && (
-          <Button 
-            mode="outlined"
-            icon={() => <Ban size={16} color="#EF4444" />}
-            onPress={() => setShowCancelModal(true)}
-            style={styles.cancelButton}
-            labelStyle={styles.cancelButtonLabel}
-            textColor="#EF4444"
-          >
-            Cancel Request
-          </Button>
+          <TouchableOpacity style={styles.cancelLink} onPress={() => setShowCancelModal(true)}>
+            <Ban size={14} color="#EF4444" />
+            <Text style={styles.cancelLinkText}>Emergency Cancellation</Text>
+          </TouchableOpacity>
         )}
+
+        <View style={{ height: 60 }} />
       </ScrollView>
 
       <Portal>
         <Modal
           visible={showCancelModal}
           onDismiss={() => setShowCancelModal(false)}
-          contentContainerStyle={styles.cancelModalContainer}
+          contentContainerStyle={styles.modalScroll}
         >
-          <View style={styles.cancelModalCard}>
-            <View style={styles.cancelIconCircle}>
-              <Ban size={24} color="#EF4444" />
-            </View>
-            <Text style={styles.cancelModalTitle}>Cancel Job?</Text>
-            <Text style={styles.cancelModalSubtitle}>Please select a reason for cancellation</Text>
+          <Surface style={styles.modalPaper} elevation={5}>
+            <View style={styles.modalIconBox}><Ban size={32} color="#EF4444" /></View>
+            <Text style={styles.modalTitle}>Cancel Service Request?</Text>
+            <Text style={styles.modalSub}>This helps us maintain our quality standards.</Text>
             
-            <View style={styles.reasonsList}>
-              {CANCEL_REASONS.map((reason, index) => (
+            <View style={styles.reasonsBox}>
+              {CANCEL_REASONS.map((r, i) => (
                 <TouchableOpacity 
-                  key={index} 
-                  style={[
-                    styles.reasonItem,
-                    cancelReason === reason && styles.reasonItemSelected
-                  ]}
-                  onPress={() => setCancelReason(reason)}
+                  key={i} 
+                  style={[styles.reasonRow, cancelReason === r && styles.reasonActive]}
+                  onPress={() => setCancelReason(r)}
                 >
-                  <View style={[
-                    styles.reasonRadio,
-                    cancelReason === reason && styles.reasonRadioSelected
-                  ]} />
-                  <Text style={[
-                    styles.reasonText,
-                    cancelReason === reason && styles.reasonTextSelected
-                  ]}>{reason}</Text>
+                  <View style={[styles.radio, cancelReason === r && styles.radioActive]} />
+                  <Text style={[styles.reasonTxt, cancelReason === r && styles.reasonTextActive]}>{r}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <View style={styles.cancelModalButtons}>
-              <Button 
-                mode="outlined" 
-                onPress={() => setShowCancelModal(false)}
-                style={styles.cancelModalBackBtn}
-                labelStyle={{ color: '#6B7280' }}
-              >
-                Keep Job
-              </Button>
-              <Button 
-                mode="contained" 
-                onPress={handleCancel}
-                disabled={!cancelReason}
-                style={[styles.cancelModalConfirmBtn, !cancelReason && { backgroundColor: '#F3F4F6' }]}
-              >
-                Confirm Cancel
-              </Button>
+            <View style={styles.modalBottomBtns}>
+              <Button mode="text" onPress={() => setShowCancelModal(false)}>Close</Button>
+              <Button mode="contained" onPress={handleCancel} disabled={!cancelReason} style={styles.btnDanger}>Confirm Cancel</Button>
             </View>
-          </View>
+          </Surface>
         </Modal>
       </Portal>
     </Layout>
@@ -253,327 +223,367 @@ export default function JobTracking() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    padding: 20,
+    gap: 20,
     paddingBottom: 40,
   },
-  workerCard: {
+  heartBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#FFF',
+    gap: 10,
+    backgroundColor: '#FFF1F2',
+    padding: 14,
     borderRadius: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#FFE4E6',
   },
-  avatarBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
+  heartText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#E11D48',
   },
-  workerInfo: {
-    flex: 1,
-  },
-  workerName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  ratingRow: {
+  proCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
+    padding: 20,
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    gap: 16,
   },
-  ratingText: {
-    fontSize: 12,
-    color: '#6B7280',
+  proAvatarContainer: {
+    position: 'relative',
   },
-  phoneText: {
-    fontSize: 12,
-    color: '#1D4ED8',
-    marginTop: 2,
-  },
-  chatBtn: {
-    width: 40,
-    height: 40,
+  proAvatar: {
+    width: 60,
+    height: 60,
     borderRadius: 20,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
   },
-  etaCard: {
-    padding: 24,
-    backgroundColor: '#1E3A8A', // Deep premium blue
-    borderRadius: 20,
-    alignItems: 'center',
-    shadowColor: '#1E3A8A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 6,
+  verifiedIcon: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    backgroundColor: '#FFF',
+    borderRadius: 9,
   },
-  etaHeader: {
+  proInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  proName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  proRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
   },
-  etaTitle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
+  proRatingText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
   },
-  timerText: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFF',
-  },
-  etaSubtitle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
+  proMeta: {
+    fontSize: 11,
+    color: '#10B981',
+    fontWeight: '700',
     marginTop: 4,
   },
-  timelineCard: {
-    padding: 20,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  timelineTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 16,
-  },
-  timelineContainer: {},
-  timelineItem: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  timelineNodeBox: {
+  commBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: '#111827',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  nodePoint: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  countdownCard: {
+    backgroundColor: '#1D4ED8',
+    padding: 24,
+    borderRadius: 28,
+    alignItems: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  countdownHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  countdownTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: 'rgba(255,255,255,0.8)',
+    letterSpacing: 1,
+  },
+  countdownTimer: {
+    fontSize: 48,
+    fontWeight: '900',
+    color: '#FFF',
+  },
+  countdownFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+  },
+  countdownMeta: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.7)',
+    fontWeight: '600',
+  },
+  progressContainer: {
+    backgroundColor: '#FFF',
+    borderRadius: 28,
+    padding: 24,
+  },
+  modernTimeline: {},
+  timelineHeading: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#111827',
+    marginBottom: 24,
+  },
+  timelineBody: {
+    gap: 4,
+  },
+  modernTimelineItem: {
+    flexDirection: 'row',
+    gap: 20,
+  },
+  modernNodeCol: {
+    alignItems: 'center',
+    width: 32,
+  },
+  modernNode: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
-  nodeCompleted: {
-    backgroundColor: '#1D4ED8',
+  modernNodeDone: {
+    backgroundColor: '#059669',
   },
-  nodePending: {
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  nodeCurrent: {
+  modernNodeCurrent: {
+    backgroundColor: '#3B82F6',
     borderWidth: 4,
     borderColor: '#DBEAFE',
   },
-  nodeText: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#9CA3AF',
+  modernNodeNext: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  nodeLine: {
-    width: 2,
-    height: 32, // Adjusted height for spacing
+  nodeInnerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#CBD5E1',
+  },
+  modernLine: {
+    width: 3,
+    height: 40,
     marginTop: -2,
     marginBottom: -2,
-    zIndex: 1,
   },
-  lineCompleted: {
-    backgroundColor: '#93C5FD',
+  lineDone: {
+    backgroundColor: '#A7F3D0',
   },
-  linePending: {
-    backgroundColor: '#E5E7EB',
+  lineNext: {
+    backgroundColor: '#F3F4F6',
   },
-  timelineContent: {
+  modernContent: {
     flex: 1,
-    paddingBottom: 24,
-    justifyContent: 'flex-start',
-    paddingTop: 4,
+    paddingBottom: 28,
   },
-  stepText: {
-    fontSize: 14,
+  modernStepTitle: {
+    fontSize: 15,
+    fontWeight: '700',
   },
-  stepTextCompleted: {
-    fontWeight: '600',
-    color: '#1F2937',
+  titleActive: {
+    color: '#1E293B',
   },
-  stepTextPending: {
-    color: '#9CA3AF',
+  titlePending: {
+    color: '#94A3B8',
   },
-  inProgressText: {
+  activeStatusBadge: {
+    backgroundColor: '#EFF6FF',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginTop: 4,
+  },
+  activeStatusText: {
     fontSize: 10,
-    fontWeight: '500',
+    fontWeight: '800',
     color: '#1D4ED8',
-    marginTop: 2,
+    textTransform: 'uppercase',
   },
-  actionBtnDark: {
-    width: '100%',
+  completedTime: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  simBtn: {
+    backgroundColor: '#F1F5F9',
     paddingVertical: 14,
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  actionBtnTextDark: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  actionBtnPrimary: {
-    width: '100%',
-    paddingVertical: 16,
-    backgroundColor: '#1D4ED8',
     borderRadius: 16,
     alignItems: 'center',
-    shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  actionBtnConfirm: {
+  simBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  confirmBtn: {
     flexDirection: 'row',
-    width: '100%',
-    paddingVertical: 14,
-    backgroundColor: '#059669', // Emerald 600
-    borderRadius: 12,
+    backgroundColor: '#059669',
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    alignItems: 'center',
+    gap: 16,
+    shadowColor: '#059669',
+    shadowOpacity: 0.2,
+    shadowRadius: 15,
+    elevation: 8,
+  },
+  confirmIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
   },
-  actionBtnTextPrimary: {
+  confirmBtnTitle: {
     color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '800',
   },
-  emptyContainer: {
-    flex: 1,
+  confirmBtnSub: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+  },
+  payBtnMain: {
+    flexDirection: 'row',
+    backgroundColor: '#111827',
+    paddingVertical: 20,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  emptyIconBox: {
+  payBtnText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  cancelLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  cancelLinkText: {
+    fontSize: 13,
+    color: '#EF4444',
+    fontWeight: '700',
+  },
+  modalScroll: {
+    padding: 20,
+  },
+  modalPaper: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 30,
+    alignItems: 'center',
+  },
+  modalIconBox: {
     width: 64,
     height: 64,
-    backgroundColor: '#F3F4F6',
     borderRadius: 32,
+    backgroundColor: '#FEF2F2',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 20,
   },
-  emptyText: {
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#111827',
+    textAlign: 'center',
+  },
+  modalSub: {
     fontSize: 14,
-    color: '#6B7280',
-  },
-  cancelButton: {
+    color: '#64748B',
+    textAlign: 'center',
     marginTop: 8,
-    borderRadius: 12,
-    borderColor: '#FEE2E2',
-    borderWidth: 1,
-    backgroundColor: '#FEF2F2',
+    marginBottom: 24,
   },
-  cancelButtonLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+  reasonsBox: {
+    width: '100%',
+    gap: 12,
+    marginBottom: 32,
   },
-  cancelModalContainer: {
-    padding: 20,
-    justifyContent: 'center',
-  },
-  cancelModalCard: {
-    backgroundColor: 'white',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-  },
-  cancelIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#FEF2F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  cancelModalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    textAlign: 'center',
-  },
-  cancelModalSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginVertical: 12,
-  },
-  reasonsList: {
-    marginVertical: 16,
-    gap: 8,
-  },
-  reasonItem: {
+  reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: '#F1F5F9',
     gap: 12,
   },
-  reasonItemSelected: {
+  reasonActive: {
     backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
+    borderColor: '#FECACA',
   },
-  reasonRadio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: '#CBD5E1',
   },
-  reasonRadioSelected: {
+  radioActive: {
     borderColor: '#EF4444',
-    borderWidth: 5,
+    borderWidth: 6,
   },
-  reasonText: {
+  reasonTxt: {
     fontSize: 14,
-    color: '#4B5563',
-  },
-  reasonTextSelected: {
-    color: '#EF4444',
+    color: '#475569',
     fontWeight: '600',
   },
-  cancelModalButtons: {
+  reasonTextActive: {
+    color: '#EF4444',
+  },
+  modalBottomBtns: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: 10,
   },
-  cancelModalBackBtn: {
+  btnDanger: {
     flex: 1,
-    borderRadius: 12,
-    borderColor: '#E5E7EB',
-  },
-  cancelModalConfirmBtn: {
-    flex: 1.5,
     borderRadius: 12,
     backgroundColor: '#EF4444',
   },

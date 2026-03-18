@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, Button, Modal, Portal } from 'react-native-paper';
-import { ArrowRight, Wrench, Zap, Monitor, Hammer, Paintbrush, Wind, Bug, RefreshCcw, Star, User, MapPin, ClipboardList, MessageCircle, Ban } from 'lucide-react-native';
+import { Text, Button, Modal, Portal, Surface } from 'react-native-paper';
+import { ArrowRight, Wrench, Zap, Monitor, Hammer, Paintbrush, Wind, Bug, RefreshCcw, Star, User, MapPin, ClipboardList, MessageCircle, Ban, CreditCard, Sparkles, ShieldCheck, Heart } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
@@ -13,7 +13,7 @@ const ICONS = {
   'Appliance Repair': Monitor,
   'Carpentry': Hammer,
   'Painting': Paintbrush,
-  'Cleaning': Wind, // Wind icon for clean
+  'Cleaning': Wind,
   'AC Repair': Wind,
   'Pest Control': Bug,
 };
@@ -25,7 +25,7 @@ function ServiceCategoryCard({ category }) {
   return (
     <TouchableOpacity
       style={styles.serviceCard}
-      onPress={() => navigation.navigate('PostJob')}
+      onPress={() => navigation.getParent().navigate('PostJobTab', { screen: 'PostJob', params: { categoryId: category.id } })}
       activeOpacity={0.7}
     >
       <View style={[styles.iconContainer, { backgroundColor: category.color + '15' }]}>
@@ -41,9 +41,9 @@ function RecentJobCard({ job }) {
   const Icon = ICONS[job.category] || Wrench;
 
   const statusColors = {
-    'completed': { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', label: 'Done' }, // emerald
-    'in-progress': { bg: '#fffbeb', text: '#b45309', border: '#fde68a', label: 'Active' }, // amber
-    'matching': { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe', label: 'Matching' }, // blue
+    'completed': { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', label: 'Done' },
+    'in-progress': { bg: '#fffbeb', text: '#b45309', border: '#fde68a', label: 'Active' },
+    'matching': { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe', label: 'Matching' },
   };
 
   const styleBase = statusColors[job.status] || { bg: '#f3f4f6', text: '#4b5563', border: '#e5e7eb', label: job.status };
@@ -68,43 +68,15 @@ function RecentJobCard({ job }) {
   );
 }
 
-function RebookCard({ job }) {
-  const navigation = useNavigation();
-  return (
-    <View style={styles.rebookCard}>
-      <View style={styles.rebookAvatar}>
-        <User size={18} color="#1D4ED8" />
-      </View>
-      <View style={styles.jobInfo}>
-        <Text style={styles.jobDesc}>{job.worker?.name}</Text>
-        <View style={styles.ratingRow}>
-          <Text style={styles.jobMeta}>{job.category} · </Text>
-          <Star size={12} color="#fbbf24" fill="#fbbf24" style={{ marginTop: 2 }} />
-          <Text style={styles.jobMeta}> {job.worker?.rating}</Text>
-        </View>
-      </View>
-      <TouchableOpacity
-        style={styles.rebookButton}
-        onPress={() => navigation.navigate('PostJob')}
-      >
-        <RefreshCcw size={12} color="#fff" />
-        <Text style={styles.rebookButtonText}>Rebook</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 export default function CustomerHome() {
   const navigation = useNavigation();
   const [showCancelModal, setShowCancelModal] = React.useState(false);
   const [cancelReason, setCancelReason] = React.useState(null);
 
-  const completedJobs = MOCK_JOBS.filter(j => j.status === 'completed');
   const activeJob = MOCK_JOBS.find(j => j.status === 'in-progress');
 
   const handleCancel = () => {
     setShowCancelModal(false);
-    // In a real app we would update the store
     alert('Job cancelled successfully');
   };
 
@@ -121,77 +93,89 @@ export default function CustomerHome() {
 
     return (
       <View style={styles.activeJobContainer}>
-        <Text style={styles.sectionTitle}>Active Job</Text>
-        <TouchableOpacity
-          style={styles.activeJobCard}
-          onPress={() => navigation.navigate('JobTracking')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.activeJobTop}>
-            <View style={styles.activeJobAvatar}>
-              <User size={20} color="#1D4ED8" />
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Ongoing Care</Text>
+          <Text style={styles.sectionSubtitle}>We're currently looking after your home</Text>
+        </View>
+        <View style={styles.activeJobCard}>
+          <TouchableOpacity
+            onPress={() => navigation.getParent().navigate('JobTrackingTab')}
+            activeOpacity={0.9}
+          >
+            <View style={styles.activeJobTop}>
+              <View style={styles.activeJobAvatar}>
+                <User size={24} color="#FFF" />
+              </View>
+              <View style={styles.activeJobInfo}>
+                <Text style={styles.activeJobDesc} numberOfLines={1}>{job.description}</Text>
+                <Text style={styles.activeJobWorker}>{job.worker?.name || 'Pro Worker'} • {job.category}</Text>
+              </View>
+              <View style={styles.trackingPulse}>
+                <View style={styles.pulseInner} />
+                <MapPin size={18} color="#1D4ED8" />
+              </View>
             </View>
-            <View style={styles.activeJobInfo}>
-              <Text style={styles.activeJobDesc} numberOfLines={1}>{job.description}</Text>
-              <Text style={styles.activeJobWorker}>{job.worker?.name || 'Worker'} · Worker Assigned</Text>
-            </View>
-            <View style={styles.activeJobTrackBtn}>
-              <MapPin size={16} color="#1D4ED8" />
-            </View>
-          </View>
+          </TouchableOpacity>
           <View style={styles.activeJobButtons}>
             <TouchableOpacity
               style={styles.activeJobChatBtn}
-              onPress={(e) => {
-                e.stopPropagation(); // Prevent card tap
-                navigation.navigate('Chat', { workerName: job.worker?.name });
-              }}
+              onPress={() => navigation.navigate('Chat', { workerName: job.worker?.name })}
             >
               <MessageCircle size={18} color="#FFF" />
-              <Text style={styles.activeJobChatText}>Chat</Text>
+              <Text style={styles.activeJobChatText}>Message Pro</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.activeJobCancelBtn}
-              onPress={(e) => {
-                e.stopPropagation();
-                setShowCancelModal(true);
-              }}
+              onPress={() => setShowCancelModal(true)}
             >
               <Ban size={18} color="#EF4444" />
-              <Text style={styles.activeJobCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
   return (
     <Layout>
-      <Header title="HomeServ" />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Hero Banner */}
-        <View style={styles.heroBanner}>
-          <View style={styles.heroCircle1} />
-          <View style={styles.heroCircle2} />
-          <Text style={styles.heroTitle}>Home services,</Text>
-          <Text style={styles.heroTitle}>at your doorstep</Text>
-          <Text style={styles.heroSubtitle}>Trusted workers · Fair prices · Quick response</Text>
+      <Header title="SafeHome" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        
+        {/* Emotionally Attractive Hero Banner */}
+        <Surface style={styles.heroBanner} elevation={4}>
+          <View style={styles.heroBg}>
+            <View style={styles.heroCircleLarge} />
+            <View style={styles.heroCircleSmall} />
+          </View>
+          
+          <View style={styles.emotionBadge}>
+            <Heart size={12} color="#F43F5E" fill="#F43F5E" />
+            <Text style={styles.emotionText}>Because your home deserves care</Text>
+          </View>
+          
+          <Text style={styles.heroTitleMain}>Peace of Mind,</Text>
+          <Text style={styles.heroTitleSub}>One Tap Away.</Text>
+          <Text style={styles.heroSubtitle}>Join 50k+ families who trust SafeHome for their daily maintenance and repairs.</Text>
+          
           <TouchableOpacity
             style={styles.heroButton}
-            onPress={() => navigation.navigate('PostJob')}
+            onPress={() => navigation.getParent().navigate('PostJobTab')}
             activeOpacity={0.8}
           >
-            <Text style={styles.heroButtonText}>Post a Job</Text>
-            <ArrowRight size={14} color="#1D4ED8" />
+            <Text style={styles.heroButtonText}>Book Trusted Pro</Text>
+            <Sparkles size={14} color="#1D4ED8" />
           </TouchableOpacity>
-        </View>
+        </Surface>
 
-        {/* Active Job Section */}
+        {/* Active Job Highlight */}
         <ActiveJobCard job={activeJob} />
 
+        {/* Services Exploration */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Services</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Essential Services</Text>
+            <Text style={styles.sectionSubtitle}>Verified professionals for every minor & major repair</Text>
+          </View>
           <View style={styles.servicesGrid}>
             {SERVICE_CATEGORIES.map(cat => (
               <ServiceCategoryCard key={cat.id} category={cat} />
@@ -199,52 +183,41 @@ export default function CustomerHome() {
           </View>
         </View>
 
-        {/* Quick Actions */}
+        {/* Quick Utility Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Your Operations</Text>
+          </View>
           <View style={styles.categoriesGrid}>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('JobTracking')} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.getParent().navigate('JobTrackingTab')} activeOpacity={0.7}>
               <View style={[styles.iconContainer, { backgroundColor: '#EFF6FF' }]}><MapPin size={22} color="#1D4ED8" /></View>
               <Text style={styles.categoryName}>Track</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('History')} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.getParent().navigate('HistoryTab')} activeOpacity={0.7}>
               <View style={[styles.iconContainer, { backgroundColor: '#ECFDF5' }]}><ClipboardList size={22} color="#059669" /></View>
-              <Text style={styles.categoryName}>Bookings</Text>
+              <Text style={styles.categoryName}>History</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('PostJob')} activeOpacity={0.7}>
-              <View style={[styles.iconContainer, { backgroundColor: '#FFFBEB' }]}><Zap size={22} color="#D97706" /></View>
-              <Text style={styles.categoryName}>Post</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.navigate('Feedback')} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.getParent().navigate('FeedbackTab')} activeOpacity={0.7}>
               <View style={[styles.iconContainer, { backgroundColor: '#FEF2F2' }]}><Star size={22} color="#DC2626" /></View>
               <Text style={styles.categoryName}>Review</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.categoryCard} onPress={() => navigation.getParent().navigate('JobTrackingTab', { screen: 'ConfirmPayment' })} activeOpacity={0.7}>
+              <View style={[styles.iconContainer, { backgroundColor: '#F0F9FF' }]}><CreditCard size={22} color="#0EA5E9" /></View>
+              <Text style={styles.categoryName}>Payments</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Recent Jobs */}
-        {MOCK_JOBS.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recent Jobs</Text>
-            <View style={styles.cardsList}>
-              {MOCK_JOBS.slice(0, 3).map(job => (
-                <RecentJobCard key={job.id} job={job} />
-              ))}
-            </View>
+        {/* Trust Footer */}
+        <View style={styles.trustFooter}>
+          <ShieldCheck size={24} color="#059669" />
+          <View>
+            <Text style={styles.trustFooterTitle}>SafeHome Guarantee</Text>
+            <Text style={styles.trustFooterSub}>24/7 Support & Verified Professionals</Text>
           </View>
-        )}
+        </View>
 
-        {/* Rebook Section */}
-        {completedJobs.length > 0 && (
-          <View style={[styles.section, { marginBottom: 30 }]}>
-            <Text style={styles.sectionTitle}>Rebook Previous Worker</Text>
-            <View style={styles.cardsList}>
-              {completedJobs.slice(0, 2).map(job => (
-                <RebookCard key={job.id} job={job} />
-              ))}
-            </View>
-          </View>
-        )}
+        <View style={{ height: 100 }} />
       </ScrollView>
 
       <Portal>
@@ -254,51 +227,41 @@ export default function CustomerHome() {
           contentContainerStyle={styles.cancelModalContainer}
         >
           <View style={styles.cancelModalCard}>
-            <View style={styles.cancelIconCircle}>
-              <Ban size={24} color="#EF4444" />
-            </View>
-            <Text style={styles.cancelModalTitle}>Cancel Booking?</Text>
-            <Text style={styles.cancelModalSubtitle}>Please select a reason for cancellation</Text>
+            <Surface style={styles.cancelIconCircle} elevation={4}>
+              <Ban size={28} color="#EF4444" />
+            </Surface>
+            <Text style={styles.cancelModalTitle}>Cancel Request?</Text>
+            <Text style={styles.reasonsTitle}>Help us improve our service by telling us why you are canceling.</Text>
 
             <View style={styles.reasonsList}>
               {CANCEL_REASONS.map((reason, index) => (
                 <TouchableOpacity
                   key={index}
-                  style={[
-                    styles.reasonItem,
-                    cancelReason === reason && styles.reasonItemSelected
-                  ]}
+                  style={[styles.reasonItem, cancelReason === reason && styles.reasonItemSelected]}
                   onPress={() => setCancelReason(reason)}
                 >
-                  <View style={[
-                    styles.reasonRadio,
-                    cancelReason === reason && styles.reasonRadioSelected
-                  ]} />
-                  <Text style={[
-                    styles.reasonText,
-                    cancelReason === reason && styles.reasonTextSelected
-                  ]}>{reason}</Text>
+                  <View style={[styles.reasonRadio, cancelReason === reason && styles.reasonRadioSelected]}>
+                    {cancelReason === reason && <View style={styles.reasonRadioInner} />}
+                  </View>
+                  <Text style={[styles.reasonText, cancelReason === reason && styles.reasonTextSelected]}>{reason}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             <View style={styles.cancelModalButtons}>
-              <Button
-                mode="outlined"
+              <TouchableOpacity 
+                style={styles.modalBackBtn}
                 onPress={() => setShowCancelModal(false)}
-                style={styles.cancelModalBackBtn}
-                labelStyle={{ color: '#6B7280' }}
               >
-                Go Back
-              </Button>
-              <Button
-                mode="contained"
+                <Text style={styles.modalBackBtnText}>Keep Job</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.modalCancelBtnAction, !cancelReason && styles.modalBtnDisabled]}
                 onPress={handleCancel}
                 disabled={!cancelReason}
-                style={[styles.cancelModalConfirmBtn, !cancelReason && { backgroundColor: '#F3F4F6' }]}
               >
-                Confirm Cancel
-              </Button>
+                <Text style={styles.modalCancelBtnText}>Cancel Anyway</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Modal>
@@ -309,33 +272,136 @@ export default function CustomerHome() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingBottom: 80,
+    paddingBottom: 20,
+  },
+  heroBanner: {
+    margin: 20,
+    height: 290,
+    backgroundColor: '#1E1B4B',
+    borderRadius: 32,
+    padding: 30,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroBg: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+  },
+  heroCircleLarge: {
+    position: 'absolute',
+    top: -50,
+    right: -40,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+  },
+  heroCircleSmall: {
+    position: 'absolute',
+    bottom: -30,
+    left: -20,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+  },
+  emotionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginBottom: 20,
+  },
+  emotionText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  heroTitleMain: {
+    color: '#FFF',
+    fontSize: 32,
+    fontWeight: '900',
+    lineHeight: 36,
+  },
+  heroTitleSub: {
+    color: '#3B82F6',
+    fontSize: 32,
+    fontWeight: '900',
+    lineHeight: 36,
+  },
+  heroSubtitle: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: 14,
+    marginTop: 12,
+    fontWeight: '500',
+    maxWidth: '90%',
+    lineHeight: 20,
+  },
+  heroButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFF',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
+    marginTop: 24,
+  },
+  heroButtonText: {
+    color: '#1E1B4B',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  section: {
+    paddingHorizontal: 20,
+    marginTop: 32,
+  },
+  sectionHeader: {
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#111827',
+    letterSpacing: -0.5,
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginTop: 2,
+    fontWeight: '500',
   },
   activeJobContainer: {
-    paddingHorizontal: 16,
-    marginTop: 24,
+    paddingHorizontal: 20,
+    marginTop: 10,
   },
   activeJobCard: {
     backgroundColor: '#FFF',
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 24,
+    padding: 24,
     shadowColor: '#1D4ED8',
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.08,
-    shadowRadius: 16,
+    shadowRadius: 20,
     elevation: 4,
   },
   activeJobTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
+    gap: 16,
+    marginBottom: 20,
   },
   activeJobAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#EFF6FF',
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: '#1D4ED8',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -343,351 +409,241 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   activeJobDesc: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#1F2937',
   },
   activeJobWorker: {
     fontSize: 12,
-    color: '#6B7280',
+    color: '#64748B',
     marginTop: 4,
+    fontWeight: '600',
   },
-  activeJobTrackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EFF6FF',
+  trackingPulse: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  pulseInner: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(29, 78, 216, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(29, 78, 216, 0.2)',
   },
   activeJobButtons: {
     flexDirection: 'row',
     gap: 12,
   },
   activeJobChatBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    backgroundColor: '#1D4ED8',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  activeJobCancelBtn: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#FEF2F2',
-    paddingVertical: 12,
-    borderRadius: 12,
+    backgroundColor: '#111827',
+    paddingVertical: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#FEE2E2',
-  },
-  activeJobCancelText: {
-    color: '#EF4444',
-    fontSize: 14,
-    fontWeight: '600',
+    gap: 10,
   },
   activeJobChatText: {
     color: '#FFF',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  heroBanner: {
-    margin: 16,
-    backgroundColor: '#1E3A8A', // Deep premium blue
-    borderRadius: 20,
-    padding: 28,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#1E3A8A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  heroCircle1: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 128,
-    height: 128,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 64,
-    transform: [{ translateY: -64 }, { translateX: 64 }],
-  },
-  heroCircle2: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    width: 80,
-    height: 80,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 40,
-    transform: [{ translateY: 40 }, { translateX: -40 }],
-  },
-  heroTitle: {
-    color: '#FFF',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  heroSubtitle: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
-    marginTop: 6,
-  },
-  heroButton: {
-    flexDirection: 'row',
+  activeJobCancelBtn: {
+    width: 56,
+    height: 56,
+    backgroundColor: '#FFF1F2',
+    borderRadius: 16,
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFF',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 16,
-    shadowColor: '#1e3a8a',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  heroButtonText: {
-    color: '#1E40AF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  section: {
-    paddingHorizontal: 16,
-    marginTop: 24,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 12,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FFE4E6',
   },
   servicesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    justifyContent: 'flex-start',
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  serviceCard: {
+    width: '47.8%',
+    backgroundColor: '#FFF',
+    padding: 18,
+    borderRadius: 24,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    elevation: 2,
+    marginBottom: 12,
+  },
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#334155',
   },
   categoriesGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   categoryCard: {
     flex: 1,
     backgroundColor: '#FFF',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    borderRadius: 16,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  serviceCard: {
-    width: '22.8%',
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 8,
-  },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryName: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#374151',
-    textAlign: 'center',
-  },
-  cardsList: {
+    paddingVertical: 16,
+    borderRadius: 20,
     gap: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.03,
+    elevation: 1,
   },
-  jobCard: {
+  trustFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF',
-    padding: 18,
-    borderRadius: 16,
-    gap: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 4,
+    gap: 16,
+    backgroundColor: '#ECFDF5',
+    marginHorizontal: 20,
+    marginTop: 40,
+    padding: 20,
+    borderRadius: 24,
   },
-  jobIconBg: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+  trustFooterTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#047857',
   },
-  jobInfo: {
-    flex: 1,
-  },
-  jobDesc: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  jobMeta: {
+  trustFooterSub: {
     fontSize: 12,
-    color: '#6B7280',
+    color: '#059669',
     marginTop: 2,
   },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  rebookCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDFA', // teal-50
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    gap: 12,
-  },
-  rebookAvatar: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rebookButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1D4ED8',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    gap: 4,
-  },
-  rebookButtonText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
   cancelModalContainer: {
-    padding: 20,
-    justifyContent: 'center',
+    padding: 24,
   },
   cancelModalCard: {
-    backgroundColor: 'white',
-    borderRadius: 24,
+    backgroundColor: '#FFF',
+    borderRadius: 32,
     padding: 24,
     alignItems: 'center',
   },
   cancelIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: '#FEF2F2',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 20,
   },
   cancelModalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '900',
     color: '#1F2937',
-    textAlign: 'center',
   },
-  cancelModalSubtitle: {
+  reasonsTitle: {
     fontSize: 14,
-    color: '#6B7280',
+    color: '#94A3B8',
+    marginTop: 8,
     textAlign: 'center',
-    marginVertical: 12,
+    marginBottom: 20,
   },
   reasonsList: {
-    marginVertical: 16,
-    gap: 8,
+    width: '100%',
+    gap: 10,
+    marginBottom: 24,
   },
   reasonItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: '#F1F5F9',
     gap: 12,
   },
   reasonItemSelected: {
     backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
+    borderColor: '#FECACA',
   },
   reasonRadio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: '#CBD5E1',
   },
   reasonRadioSelected: {
     borderColor: '#EF4444',
-    borderWidth: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   reasonText: {
     fontSize: 14,
-    color: '#4B5563',
+    color: '#64748B',
+    fontWeight: '600',
   },
   reasonTextSelected: {
     color: '#EF4444',
-    fontWeight: '600',
+  },
+  modalBackBtn: {
+    flex: 1,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  modalBackBtnText: {
+    color: '#475569',
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  modalCancelBtnAction: {
+    flex: 1.5,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EF4444',
+    shadowColor: '#EF4444',
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  modalBtnDisabled: {
+    backgroundColor: '#CBD5E1',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  modalCancelBtnText: {
+    color: '#FFF',
+    fontWeight: '900',
+    fontSize: 15,
+  },
+  reasonRadioInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
   },
   cancelModalButtons: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
-  },
-  cancelModalBackBtn: {
-    flex: 1,
-    borderRadius: 12,
-    borderColor: '#E5E7EB',
-  },
-  cancelModalConfirmBtn: {
-    flex: 1.5,
-    borderRadius: 12,
-    backgroundColor: '#EF4444',
+    width: '100%',
   },
 });

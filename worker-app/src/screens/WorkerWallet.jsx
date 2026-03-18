@@ -1,101 +1,103 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, Surface } from 'react-native-paper';
-import { IndianRupee, CheckCircle2, Clock, TrendingUp, Gift, ArrowRight } from 'lucide-react-native';
+import { Text, Surface, Divider } from 'react-native-paper';
+import { Wallet, ArrowUpRight, ArrowDownLeft, Calendar, ShieldCheck, ChevronRight, Zap, Target } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 
-// Using some local mock text
-const earnings = {
-  totalMonth: 28500,
-  bonuses: 1500,
-  commissionsDeducted: 2400,
-  pendingSettlement: 4850,
-  settlementHistory: [
-    { id: 1, date: '10 Mar 2026', amount: 8400, status: 'settled' },
-    { id: 2, date: '03 Mar 2026', amount: 7200, status: 'settled' },
-    { id: 3, date: 'Pending', amount: 4850, status: 'processing' },
-  ],
-};
+const TRANSACTIONS = [
+  { id: 1, type: 'credit', amount: 850, date: '18 Mar, 2026', source: 'Electrical Repair - Bandra West', status: 'Settled' },
+  { id: 2, type: 'credit', amount: 450, date: '17 Mar, 2026', source: 'Plumbing - Juhu', status: 'Settled' },
+  { id: 3, type: 'debit', amount: 1500, date: '15 Mar, 2026', source: 'Payout to Bank (**4321)', status: 'Success' },
+];
 
-function WalletLedger({ history }) {
+function TransactionItem({ item }) {
+  const isCredit = item.type === 'credit';
   return (
-    <View style={styles.ledgerList}>
-      {history.map(item => {
-        const isSettled = item.status === 'settled';
-        return (
-          <Surface key={item.id} style={styles.ledgerCard} elevation={0}>
-            <View style={styles.ledgerInfoRow}>
-              <View style={[styles.ledgerIconBox, isSettled ? styles.iconBoxSettled : styles.iconBoxPending]}>
-                {isSettled ? (
-                  <CheckCircle2 size={16} color="#059669" />
-                ) : (
-                  <Clock size={16} color="#D97706" />
-                )}
-              </View>
-              <View>
-                <Text style={styles.ledgerDate}>{item.date}</Text>
-                <Text style={styles.ledgerStatus}>{item.status}</Text>
-              </View>
-            </View>
-            <Text style={[styles.ledgerAmount, isSettled ? styles.amountSettled : styles.amountPending]}>
-              ₹{item.amount.toLocaleString()}
-            </Text>
-          </Surface>
-        );
-      })}
-    </View>
+    <TouchableOpacity style={styles.txnItem}>
+      <View style={[styles.txnIconBox, { backgroundColor: isCredit ? '#ECFDF5' : '#F8FAFC' }]}>
+        {isCredit ? <ArrowDownLeft size={16} color="#059669" /> : <ArrowUpRight size={16} color="#64748B" />}
+      </View>
+      <View style={styles.txnInfo}>
+        <Text style={styles.txnSource}>{item.source}</Text>
+        <Text style={styles.txnDate}>{item.date} • {item.status}</Text>
+      </View>
+      <Text style={[styles.txnAmount, { color: isCredit ? '#10B981' : '#1F2937' }]}>
+        {isCredit ? '+' : '-'}₹{item.amount}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
 export default function WorkerWallet() {
   return (
     <Layout>
-      <Header title="Wallet" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <Header title="Your Earnings" showBack />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        {/* Balance Card */}
-        <View style={styles.balanceCard}>
-          <View style={styles.balanceCircle} />
-          <Text style={styles.balanceLabel}>Available Balance</Text>
-          <Text style={styles.balanceAmount}>₹{earnings.pendingSettlement.toLocaleString()}</Text>
-          <TouchableOpacity style={styles.withdrawBtn}>
-            <Text style={styles.withdrawBtnText}>Withdraw Funds</Text>
-            <ArrowRight size={14} color="#FFF" />
+        {/* Balance Hero Card */}
+        <Surface style={styles.balanceHero} elevation={4}>
+          <View style={styles.heroCloud1} />
+          <View style={styles.heroCloud2} />
+          <View style={styles.walletBadge}>
+            <Wallet size={16} color="#FFF" />
+            <Text style={styles.walletBadgeText}>Available to Withdraw</Text>
+          </View>
+          <Text style={styles.balanceAmount}>₹12,450.00</Text>
+          <TouchableOpacity style={styles.mainWithdrawBtn}>
+            <Text style={styles.mainWithdrawBtnText}>Withdraw to Bank Account</Text>
+            <ChevronRight size={18} color="#1D4ED8" />
           </TouchableOpacity>
+        </Surface>
+
+        {/* Quick Stats Grid */}
+        <View style={styles.statsGrid}>
+          <Surface style={styles.statBox} elevation={1}>
+            <Text style={styles.statVal}>₹24,500</Text>
+            <Text style={styles.statLabel}>MONTHLY EARNINGS</Text>
+          </Surface>
+          <Surface style={styles.statBox} elevation={1}>
+            <Text style={styles.statVal}>42</Text>
+            <Text style={styles.statLabel}>JOBS COMPLETED</Text>
+          </Surface>
         </View>
 
-        {/* Summary */}
-        <View style={styles.summaryGrid}>
-          <View style={[styles.summaryBox, styles.summaryBoxEmerald]}>
-            <View style={styles.summaryBoxHeader}>
-              <TrendingUp size={12} color="#059669" />
-              <Text style={styles.summaryBoxLabelEmerald}>Earnings</Text>
-            </View>
-            <Text style={styles.summaryBoxValueEmerald}>₹{earnings.totalMonth.toLocaleString()}</Text>
+        {/* Goals Progress */}
+        <Surface style={styles.goalCard} elevation={1}>
+          <View style={styles.goalHeader}>
+            <Target size={18} color="#7C3AED" />
+            <Text style={styles.goalTitle}>Monthly Target (₹40,000)</Text>
           </View>
-          <View style={[styles.summaryBox, styles.summaryBoxBlue]}>
-            <View style={styles.summaryBoxHeader}>
-              <Gift size={12} color="#1D4ED8" />
-              <Text style={styles.summaryBoxLabelBlue}>Bonuses</Text>
-            </View>
-            <Text style={styles.summaryBoxValueBlue}>₹{earnings.bonuses.toLocaleString()}</Text>
+          <View style={styles.progressBar}>
+            <View style={[styles.progressFill, { width: '62%' }]} />
           </View>
-          <View style={[styles.summaryBox, styles.summaryBoxRed]}>
-            <View style={styles.summaryBoxHeader}>
-              <IndianRupee size={12} color="#DC2626" />
-              <Text style={styles.summaryBoxLabelRed}>Commission</Text>
-            </View>
-            <Text style={styles.summaryBoxValueRed}>-₹{earnings.commissionsDeducted.toLocaleString()}</Text>
+          <View style={styles.goalFooter}>
+            <Text style={styles.goalFooterText}>62% Achieve - Keep going!</Text>
+            <Text style={styles.goalRemaining}>Remaining: ₹15,500</Text>
           </View>
-        </View>
+        </Surface>
 
-        {/* Settlement History */}
+        {/* Transactions List */}
         <View style={styles.historySection}>
-          <Text style={styles.sectionTitle}>Settlement History</Text>
-          <WalletLedger history={earnings.settlementHistory} />
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Transaction History</Text>
+            <TouchableOpacity style={styles.viewAllBtn}>
+              <Text style={styles.viewAllText}>View All</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.txnList}>
+            {TRANSACTIONS.map(txn => (
+              <TransactionItem key={txn.id} item={txn} />
+            ))}
+          </View>
         </View>
 
+        <Surface style={styles.settlementBanner} elevation={0}>
+          <ShieldCheck size={20} color="#059669" />
+          <Text style={styles.settlementText}>Your payments are secured by SafeHome Instant Settlement Engine</Text>
+        </Surface>
+
+        <View style={{ height: 100 }} />
       </ScrollView>
     </Layout>
   );
@@ -103,172 +105,216 @@ export default function WorkerWallet() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 80,
-  },
-  balanceCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
     padding: 20,
-    overflow: 'hidden',
+    gap: 24,
   },
-  balanceCircle: {
+  balanceHero: {
+    backgroundColor: '#1E1B4B',
+    borderRadius: 32,
+    padding: 30,
+    alignItems: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroCloud1: {
     position: 'absolute',
-    top: -20,
-    right: -20,
+    top: -50,
+    right: -40,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+  },
+  heroCloud2: {
+    position: 'absolute',
+    bottom: -30,
+    left: -20,
     width: 100,
     height: 100,
-    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 50,
+    backgroundColor: 'rgba(59, 130, 246, 0.05)',
   },
-  balanceLabel: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 14,
-    fontWeight: '500',
+  walletBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  walletBadgeText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
   },
   balanceAmount: {
+    fontSize: 42,
+    fontWeight: '900',
     color: '#FFF',
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginTop: 4,
+    marginBottom: 32,
   },
-  withdrawBtn: {
-    alignSelf: 'flex-start',
+  mainWithdrawBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginTop: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: '#FFF',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
+    gap: 8,
+    shadowColor: '#FFF',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  withdrawBtnText: {
-    color: '#FFF',
+  mainWithdrawBtnText: {
+    color: '#1D4ED8',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '900',
   },
-  summaryGrid: {
+  statsGrid: {
     flexDirection: 'row',
+    gap: 16,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    padding: 20,
     gap: 8,
   },
-  summaryBox: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
+  statVal: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#111827',
   },
-  summaryBoxHeader: {
+  statLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+  },
+  goalCard: {
+    padding: 24,
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+  },
+  goalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    marginBottom: 4,
+    gap: 10,
+    marginBottom: 16,
   },
-  summaryBoxEmerald: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#D1FAE5',
-  },
-  summaryBoxLabelEmerald: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#059669',
-  },
-  summaryBoxValueEmerald: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#047857',
-  },
-  summaryBoxBlue: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#DBEAFE',
-  },
-  summaryBoxLabelBlue: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#1D4ED8',
-  },
-  summaryBoxValueBlue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1E40AF',
-  },
-  summaryBoxRed: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
-  },
-  summaryBoxLabelRed: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#DC2626',
-  },
-  summaryBoxValueRed: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#B91C1C',
-  },
-  historySection: {
-    marginTop: 8,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+  goalTitle: {
+    fontSize: 15,
+    fontWeight: '800',
     color: '#1F2937',
+  },
+  progressBar: {
+    height: 10,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 5,
+    overflow: 'hidden',
     marginBottom: 12,
   },
-  ledgerList: {
-    gap: 8,
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#7C3AED',
+    borderRadius: 5,
   },
-  ledgerCard: {
+  goalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  goalFooterText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  goalRemaining: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '500',
+  },
+  historySection: {
+    gap: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#111827',
+  },
+  viewAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+  },
+  viewAllText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#1D4ED8',
+  },
+  txnList: {
+    gap: 12,
+  },
+  txnItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
     backgroundColor: '#FFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
+    padding: 16,
+    borderRadius: 20,
+    gap: 16,
   },
-  ledgerInfoRow: {
+  txnIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  txnInfo: {
+    flex: 1,
+  },
+  txnSource: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  txnDate: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  txnAmount: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  settlementBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    backgroundColor: '#F0F9FF',
+    padding: 20,
+    borderRadius: 24,
+    marginTop: 20,
+    borderWidth: 1,
+    borderColor: '#E0F2FE',
   },
-  ledgerIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconBoxSettled: {
-    backgroundColor: '#ECFDF5',
-  },
-  iconBoxPending: {
-    backgroundColor: '#FFFBEB',
-  },
-  ledgerDate: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1F2937',
-  },
-  ledgerStatus: {
-    fontSize: 12,
-    color: '#6B7280',
-    textTransform: 'capitalize',
-  },
-  ledgerAmount: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  amountSettled: {
-    color: '#059669',
-  },
-  amountPending: {
-    color: '#D97706',
+  settlementText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0369A1',
+    lineHeight: 16,
   },
 });
