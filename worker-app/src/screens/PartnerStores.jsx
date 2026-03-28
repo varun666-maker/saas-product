@@ -1,12 +1,12 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
 import { Store, MapPin, ArrowRight, ShieldCheck, Tag, Navigation, Phone, ExternalLink, Zap, ChevronRight } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { MOCK_PARTNER_STORES } from '../data/mockData';
 
-const { width } = Dimensions.get('window');
+
 
 function MaterialStoreCard({ store }) {
   return (
@@ -106,7 +106,7 @@ export default function PartnerStores() {
           <ChevronRight size={20} color="#CBD5E1" />
         </View>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -116,6 +116,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   sourcingHero: {
     backgroundColor: '#1E1B4B',

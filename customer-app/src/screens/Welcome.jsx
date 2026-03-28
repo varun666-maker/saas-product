@@ -1,10 +1,8 @@
 import React from 'react';
-import { View, StyleSheet, ImageBackground, TouchableOpacity, Dimensions, Animated, Image } from 'react-native';
+import { View, StyleSheet, ImageBackground, TouchableOpacity, Animated } from 'react-native';
 import { Text, Surface } from 'react-native-paper';
 import { Heart, ShieldCheck, Sparkles, ArrowRight } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
-
-const { width, height } = Dimensions.get('window');
 
 export default function Welcome() {
   const navigation = useNavigation();
@@ -81,8 +79,6 @@ const styles = StyleSheet.create({
   },
   bgImage: {
     flex: 1,
-    width: width,
-    height: height,
   },
   gradient: {
     flex: 1,
@@ -141,8 +137,8 @@ const styles = StyleSheet.create({
   },
   startBtn: {
     backgroundColor: '#1D4ED8',
-    height: 72,
-    borderRadius: 24,
+    height: 56,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -154,14 +150,14 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   btnText: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#FFF',
   },
   btnIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',

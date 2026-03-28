@@ -1,12 +1,12 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
 import { Star, TrendingUp, Clock, Eye, Briefcase, ClipboardList, Store, Wallet, ChevronRight, Zap, Award, Target, Trophy, Heart, ShieldCheck, Navigation, ArrowUpRight } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 
-const { width } = Dimensions.get('window');
+
 
 const earnings = {
   today: 2450,
@@ -219,7 +219,7 @@ export default function WorkerDashboard() {
           <Text style={styles.empowermentText}>Your skills are your assets. We protect every transaction you make.</Text>
         </Surface>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -229,6 +229,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   emotionalHero: {
     backgroundColor: '#1E1B4B',
@@ -411,7 +412,7 @@ const styles = StyleSheet.create({
   },
   chartCol: {
     alignItems: 'center',
-    width: (width - 112) / 7,
+    flex: 1,
     gap: 8,
   },
   barAmountText: {

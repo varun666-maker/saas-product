@@ -4,10 +4,10 @@ import { View, StyleSheet, SafeAreaView, StatusBar, Platform } from 'react-nativ
 export default function Layout({ children }) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar 
-        barStyle="dark-content" 
-        backgroundColor="#FFFFFF" 
-        translucent={true} 
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="#FFFFFF"
+        translucent={true}
       />
       <View style={styles.container}>
         {children}
@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 40) : 0,
   },
   container: {
     flex: 1,

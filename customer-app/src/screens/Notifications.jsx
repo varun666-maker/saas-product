@@ -87,7 +87,7 @@ export default function Notifications() {
           <Text style={styles.footerText}>That's all for now!</Text>
         </View>
         
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -97,6 +97,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 20,
+    paddingBottom: 100,
   },
   sectionHeader: {
     flexDirection: 'row',

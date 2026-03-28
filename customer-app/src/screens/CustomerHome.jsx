@@ -217,7 +217,7 @@ export default function CustomerHome() {
           </View>
         </View>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
 
       <Portal>
@@ -272,11 +272,11 @@ export default function CustomerHome() {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 100,
   },
   heroBanner: {
     margin: 20,
-    height: 290,
+    minHeight: 290,
     backgroundColor: '#1E1B4B',
     borderRadius: 32,
     padding: 30,
@@ -339,7 +339,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 12,
     fontWeight: '500',
-    maxWidth: '90%',
     lineHeight: 20,
   },
   heroButton: {
@@ -473,7 +472,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   serviceCard: {
-    width: '47.8%',
+    flexBasis: '47%',
+    flexGrow: 1,
     backgroundColor: '#FFF',
     padding: 18,
     borderRadius: 24,
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.04,
     elevation: 2,
-    marginBottom: 12,
+    marginBottom: 0,
   },
   iconContainer: {
     width: 48,

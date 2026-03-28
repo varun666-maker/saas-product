@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Switch, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
 import { Clock, MapPin, Target, Wrench, Zap, Monitor, Hammer, Paintbrush, Wind, Bug, ShieldCheck, ChevronRight, Bell, Calendar } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { SERVICE_CATEGORIES } from '../data/mockData';
 
-const { width } = Dimensions.get('window');
+
 
 const ICONS = {
   'Plumbing': Wrench,
@@ -149,7 +149,7 @@ export default function Availability() {
           <Text style={styles.saveBtnTextHeavy}>Save Operational Changes</Text>
         </TouchableOpacity>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   statusHero: {
     padding: 24,
@@ -395,19 +396,19 @@ const styles = StyleSheet.create({
   },
   primarySaveBtnPremium: {
     backgroundColor: '#1D4ED8',
-    height: 70,
-    borderRadius: 24,
+    height: 56,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#1D4ED8',
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
     marginTop: 10,
   },
   saveBtnTextHeavy: {
     color: '#FFF',
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
   },
 });

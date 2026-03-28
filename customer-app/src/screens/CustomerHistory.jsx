@@ -144,7 +144,7 @@ export default function CustomerHistory() {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -153,7 +153,7 @@ export default function CustomerHistory() {
 const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   historyHero: {
     marginBottom: 24,

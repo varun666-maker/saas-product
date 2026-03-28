@@ -44,9 +44,9 @@ export default function ActiveJob() {
               <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Chat', { workerName: activeJob.customer.name })}><MessageCircle size={20} color="#1D4ED8" /></TouchableOpacity>
             </View>
           </View>
-          
+
           <Divider style={styles.cardDivider} />
-          
+
           <View style={styles.locationRow}>
             <MapPin size={18} color="#64748B" />
             <Text style={styles.addressText}>{activeJob.customer.address}</Text>
@@ -73,9 +73,9 @@ export default function ActiveJob() {
         {/* Action Center */}
         <View style={styles.actionCenter}>
           <Text style={styles.sectionTitle}>Operational Actions</Text>
-          
-          <TouchableOpacity 
-            style={styles.primaryActionBtn} 
+
+          <TouchableOpacity
+            style={styles.primaryActionBtn}
             onPress={() => navigation.navigate('CompleteJob')}
             activeOpacity={0.8}
           >
@@ -88,8 +88,8 @@ export default function ActiveJob() {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={styles.secondaryActionBtn} 
+          <TouchableOpacity
+            style={styles.secondaryActionBtn}
             activeOpacity={0.7}
             onPress={() => setShowEmergencyModal(true)}
           >
@@ -103,7 +103,7 @@ export default function ActiveJob() {
           <Text style={styles.platformText}>INSURED BY SAFEHOME PLATFORM</Text>
         </View>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
 
       <Portal>
@@ -172,6 +172,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   customerCard: {
     backgroundColor: '#FFF',

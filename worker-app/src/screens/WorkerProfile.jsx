@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
 import { User, BadgeCheck, Trophy, Zap, Target, TrendingUp, Clock, ShieldCheck, Star, Edit3, Settings, LogOut, ChevronRight } from 'lucide-react-native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 
-const { width } = Dimensions.get('window');
+
 
 const workerStats = {
   rating: 4.8,
@@ -129,7 +129,7 @@ export default function WorkerProfile() {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -139,6 +139,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   profileHeroCard: {
     backgroundColor: '#1E1B4B',
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   heroGlowTop: {
     position: 'absolute',
     top: -50,
-    left: width / 2 - 100,
+    alignSelf: 'center',
     width: 200,
     height: 100,
     borderRadius: 100,

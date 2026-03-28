@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Alert, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Surface, Divider, TextInput } from 'react-native-paper';
 import { CheckCircle2, Banknote, QrCode, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -70,92 +70,94 @@ export default function CompleteJob() {
   return (
     <Layout>
       <Header title="Finalize Job" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* Job Insight Summary */}
-        <JobInfoCard 
-          serviceName={job.serviceName} 
-          customerName={job.customerName} 
-        />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        <Surface style={styles.billingCard} elevation={2}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Bill Generation</Text>
-            <ShieldCheck size={18} color="#059669" />
-          </View>
-          
-          <View style={styles.inputsGrid}>
-            <PriceInput label="Service Charge" value={serviceCharge} onChange={setServiceCharge} />
-            <PriceInput label="Visiting Fee" value={visitCharge} onChange={setVisitCharge} />
-            <PriceInput label="Materials / Parts" value={partsAmount} onChange={setPartsAmount} />
-          </View>
+          {/* Job Insight Summary */}
+          <JobInfoCard
+            serviceName={job.serviceName}
+            customerName={job.customerName}
+          />
 
-          <Divider style={styles.cardDivider} />
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Platform Commission</Text>
-            <Text style={styles.summaryValue}>+ ₹{job.platformFee}</Text>
-          </View>
-
-          <View style={styles.finalTotalBox}>
-            <View>
-              <Text style={styles.totalHint}>Final Bill Amount</Text>
-              <Text style={styles.totalValueText}>₹{total}</Text>
+          <Surface style={styles.billingCard} elevation={2}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>Bill Generation</Text>
+              <ShieldCheck size={18} color="#059669" />
             </View>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>READY</Text>
+
+            <View style={styles.inputsGrid}>
+              <PriceInput label="Service Charge" value={serviceCharge} onChange={setServiceCharge} />
+              <PriceInput label="Visiting Fee" value={visitCharge} onChange={setVisitCharge} />
+              <PriceInput label="Materials / Parts" value={partsAmount} onChange={setPartsAmount} />
             </View>
+
+            <Divider style={styles.cardDivider} />
+
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Platform Commission</Text>
+              <Text style={styles.summaryValue}>+ ₹{job.platformFee}</Text>
+            </View>
+
+            <View style={styles.finalTotalBox}>
+              <View>
+                <Text style={styles.totalHint}>Final Bill Amount</Text>
+                <Text style={styles.totalValueText}>₹{total}</Text>
+              </View>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusText}>READY</Text>
+              </View>
+            </View>
+          </Surface>
+
+          {isHighAmount && (
+            <View style={styles.warningBanner}>
+              <AlertTriangle size={18} color="#B45309" />
+              <Text style={styles.warningContent}>
+                Current bill is ₹{total - job.expectedMax} above customer's estimate range.
+              </Text>
+            </View>
+          )}
+
+          {/* Payment Method Selector */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Payment Collection Mode</Text>
           </View>
-        </Surface>
 
-        {isHighAmount && (
-          <View style={styles.warningBanner}>
-            <AlertTriangle size={18} color="#B45309" />
-            <Text style={styles.warningContent}>
-              Current bill is ₹{total - job.expectedMax} above customer's estimate range.
-            </Text>
+          <View style={styles.modeContainer}>
+            {PAYMENT_MODES.map((mode) => {
+              const isSelected = paymentMethod === mode.id;
+              const Icon = mode.Icon;
+              return (
+                <TouchableOpacity
+                  key={mode.id}
+                  style={[styles.modeCard, isSelected && { borderColor: mode.color, backgroundColor: mode.color + '08' }]}
+                  onPress={() => setPaymentMethod(mode.id)}
+                >
+                  <View style={[styles.modeIconBox, { backgroundColor: isSelected ? mode.color : '#F3F4F6' }]}>
+                    <Icon size={20} color={isSelected ? '#FFF' : '#6B7280'} />
+                  </View>
+                  <Text style={[styles.modeLabel, isSelected && { color: mode.color, fontWeight: '700' }]}>{mode.id}</Text>
+                  {isSelected && <View style={[styles.selectedDot, { backgroundColor: mode.color }]} />}
+                </TouchableOpacity>
+              )
+            })}
           </View>
-        )}
 
-        {/* Payment Method Selector */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Payment Collection Mode</Text>
-        </View>
+          {/* Submit Action */}
+          <TouchableOpacity
+            style={[styles.completeBtn, loading && styles.btnLoading]}
+            onPress={handleSubmit}
+            disabled={loading}
+          >
+            <Text style={styles.completeBtnText}>Submit Bill to Customer</Text>
+            <ArrowRight size={20} color="#FFF" />
+          </TouchableOpacity>
 
-        <View style={styles.modeContainer}>
-          {PAYMENT_MODES.map((mode) => {
-            const isSelected = paymentMethod === mode.id;
-            const Icon = mode.Icon;
-            return (
-              <TouchableOpacity
-                key={mode.id}
-                style={[styles.modeCard, isSelected && { borderColor: mode.color, backgroundColor: mode.color + '08' }]}
-                onPress={() => setPaymentMethod(mode.id)}
-              >
-                <View style={[styles.modeIconBox, { backgroundColor: isSelected ? mode.color : '#F3F4F6' }]}>
-                  <Icon size={20} color={isSelected ? '#FFF' : '#6B7280'} />
-                </View>
-                <Text style={[styles.modeLabel, isSelected && { color: mode.color, fontWeight: '700' }]}>{mode.id}</Text>
-                {isSelected && <View style={[styles.selectedDot, { backgroundColor: mode.color }]} />}
-              </TouchableOpacity>
-            )
-          })}
-        </View>
-
-        {/* Submit Action */}
-        <TouchableOpacity 
-          style={[styles.completeBtn, loading && styles.btnLoading]} 
-          onPress={handleSubmit}
-          disabled={loading}
-        >
-          <Text style={styles.completeBtnText}>Submit Bill to Customer</Text>
-          <ArrowRight size={20} color="#FFF" />
-        </TouchableOpacity>
-
-        <Text style={styles.policyNotice}>
-          Submitting the bill triggers an instant payment request to the customer.
-        </Text>
-      </ScrollView>
+          <Text style={styles.policyNotice}>
+            Submitting the bill triggers an instant payment request to the customer.
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Layout>
   );
 }
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 20,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   billingCard: {
     padding: 24,

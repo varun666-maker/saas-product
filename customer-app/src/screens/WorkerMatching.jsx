@@ -78,7 +78,7 @@ export default function WorkerMatching() {
   const [visibleWorkers, setVisibleWorkers] = useState([]);
   const [invitedWorkers, setInvitedWorkers] = useState([]);
   const [invitingId, setInvitingId] = useState(null);
-  
+
   const scanAnim = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function WorkerMatching() {
       setInvitingId(null);
       setInvitedWorkers(prev => [...prev, worker.id]);
       setTimeout(() => {
-        navigation.navigate('JobTracking', { 
+        navigation.navigate('JobTracking', {
           workerId: worker.id,
           workerName: worker.name
         });
@@ -126,10 +126,12 @@ export default function WorkerMatching() {
           <View style={styles.loaderArea}>
             <View style={styles.radarContainer}>
               <Animated.View style={[styles.scanLine, {
-                transform: [{ translateY: scanAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, 200]
-                }) }]
+                transform: [{
+                  translateY: scanAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, 200]
+                  })
+                }]
               }]} />
               <View style={styles.radarCircle}>
                 <Zap size={32} color="#1D4ED8" />
@@ -137,7 +139,7 @@ export default function WorkerMatching() {
             </View>
             <Text style={styles.loaderTitle}>Searching AI Matching...</Text>
             <Text style={styles.loaderSubtitle}>Scanning 250+ vetted professionals in your area for the perfect fit.</Text>
-            
+
             <View style={styles.trustBadge}>
               <ShieldCheck size={14} color="#059669" />
               <Text style={styles.trustText}>BACKGROUND CHECKED & INSURED PROS</Text>
@@ -149,13 +151,13 @@ export default function WorkerMatching() {
               <Text style={styles.resultsTitle}>Top Matches Found</Text>
               <Text style={styles.resultsSubtitle}>Based on skill level, availability, and vicinity.</Text>
             </View>
-            
+
             <View style={styles.workerList}>
               {visibleWorkers.map(worker => (
-                <WorkerMatchCard 
-                  key={worker.id} 
-                  worker={worker} 
-                  onInvite={handleInvite} 
+                <WorkerMatchCard
+                  key={worker.id}
+                  worker={worker}
+                  onInvite={handleInvite}
                   isInvited={invitedWorkers.includes(worker.id)}
                   isInviting={invitingId === worker.id}
                 />
@@ -367,19 +369,14 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   actionBtn: {
-    backgroundColor: 'rgba(29, 78, 216, 0.56)',
+    backgroundColor: '#1d4fd8',
     height: 56,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1D4ED8',
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
   },
   btnSuccess: {
-    backgroundColor: 'rgba(29, 78, 216, 0.56)',
-    shadowColor: '#1D4ED8',
+    backgroundColor: '#10B981', // Changed to green for success
   },
   btnContent: {
     flexDirection: 'row',

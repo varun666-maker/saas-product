@@ -183,7 +183,7 @@ export default function JobTracking() {
           </TouchableOpacity>
         )}
 
-        <View style={{ height: 60 }} />
+
       </ScrollView>
 
       <Portal>
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 20,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   heartBanner: {
     flexDirection: 'row',

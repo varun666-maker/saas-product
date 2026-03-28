@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, Dimensions, StatusBar, SafeAreaView } from 'react-native';
 import { Text, TextInput, Surface, Avatar } from 'react-native-paper';
 import { Send, MessageCircle, Phone, Video, MoreVertical, Image as ImageIcon, Paperclip, Mic, User } from 'lucide-react-native';
 import Header from '../components/Header';
@@ -42,6 +42,7 @@ export default function Chat() {
   );
 
   return (
+    <SafeAreaView style={styles.safeArea}>
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -123,10 +124,16 @@ export default function Chat() {
         </TouchableOpacity>
       </Surface>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

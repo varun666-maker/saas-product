@@ -143,7 +143,7 @@ export default function JobFeed() {
           <Text style={styles.guaranteeText}>Platform Guaranteed Payments for all jobs</Text>
         </Surface>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 20,
+    paddingBottom: 100,
   },
   marketplaceHero: {
     backgroundColor: '#1E293B',

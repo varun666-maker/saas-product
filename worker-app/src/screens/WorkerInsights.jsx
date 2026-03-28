@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
 import { AlertTriangle, MapPin, Star, Gift, TrendingUp, Store, ChevronRight, Zap, Target, ShieldCheck } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { MOCK_INSIGHTS } from '../data/mockData';
 
-const { width } = Dimensions.get('window');
+
 
 function InsightCard({ insight }) {
   const typeConfig = {
@@ -108,7 +108,7 @@ export default function WorkerInsights() {
           </View>
         </View>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -118,6 +118,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   growthHero: {
     backgroundColor: '#1E1B4B',

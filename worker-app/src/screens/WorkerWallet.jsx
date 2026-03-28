@@ -97,7 +97,7 @@ export default function WorkerWallet() {
           <Text style={styles.settlementText}>Your payments are secured by SafeHome Instant Settlement Engine</Text>
         </Surface>
 
-        <View style={{ height: 100 }} />
+
       </ScrollView>
     </Layout>
   );
@@ -107,6 +107,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 24,
+    paddingBottom: 100,
   },
   balanceHero: {
     backgroundColor: '#1E1B4B',

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Image, Animated, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Image, Animated, Dimensions, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, TextInput, Switch, Button, Surface, Modal, Portal, Divider, ActivityIndicator } from 'react-native-paper';
 import { Upload, AlertTriangle, Clock, IndianRupee, Lightbulb, ArrowRight, X, CheckCircle2, Braille, Sparkles, Cpu, ShieldCheck, MapPin, Map, Zap, Timer, ChevronRight, Info } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -50,220 +50,224 @@ export default function PostJob({ route }) {
   return (
     <Layout>
       <Header title="Request Care" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* Step Indicator */}
-        <View style={styles.stepGroup}>
-          <Text style={styles.stepTitle}>Customize Your Request</Text>
-          <Text style={styles.stepSub}>Refine the details for better matching</Text>
-        </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        {/* Category Selection */}
-        <View style={styles.section}>
-          <Text style={styles.labelLuxury}>CORE SERVICE</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
-            {SERVICE_CATEGORIES.map(cat => (
-              <TouchableOpacity
-                key={cat.id}
-                onPress={() => setCategory(cat.id)}
-                style={[styles.categoryChipLuxury, category === cat.id && styles.categoryChipActive]}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.categoryTextLuxury, category === cat.id && styles.categoryTextActive]}>{cat.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* High-Fidelity Capture Card */}
-        <Surface style={styles.luxuryInputCard} elevation={2}>
-          <View style={styles.inputHeaderRow}>
-            <Text style={styles.labelLuxury}>DESCRIPTION</Text>
-            <View style={styles.aiHelperBadge}>
-              <Sparkles size={10} color="#7C3AED" />
-              <Text style={styles.aiHelperText}>AI ASSIST ACTIVE</Text>
-            </View>
+          {/* Step Indicator */}
+          <View style={styles.stepGroup}>
+            <Text style={styles.stepTitle}>Customize Your Request</Text>
+            <Text style={styles.stepSub}>Refine the details for better matching</Text>
           </View>
-          
-          <TextInput
-            mode="flat"
-            value={description}
-            onChangeText={setDescription}
-            placeholder="Describe the issue in detail..."
-            placeholderTextColor="#94A3B8"
-            multiline
-            numberOfLines={4}
-            style={styles.textAreaLuxury}
-            underlineColor="transparent"
-            activeUnderlineColor="transparent"
-            cursorColor="#111827"
-          />
 
-          <TouchableOpacity style={[styles.mediaUploadBox, photoAdded && styles.mediaUploadActive]} onPress={handlePickImage} activeOpacity={0.7}>
-            {photoAdded ? (
-              <View style={styles.uploadRow}>
-                <CheckCircle2 size={20} color="#059669" />
-                <Text style={styles.uploadTextActive}>Visual evidence attached</Text>
-                <X size={16} color="#64748B" style={{ marginLeft: 'auto' }} />
-              </View>
-            ) : (
-              <View style={styles.uploadRow}>
-                <Upload size={20} color="#64748B" />
-                <Text style={styles.uploadText}>Add photos or videos of the issue</Text>
-                <Plus size={16} color="#1D4ED8" style={{ marginLeft: 'auto' }} />
-              </View>
-            )}
-          </TouchableOpacity>
-        </Surface>
-
-        {/* Urgency & Time Section - Premium Bento Style */}
-        <View style={styles.bentoSection}>
-          <TouchableOpacity 
-            style={[styles.urgencyBento, urgency && styles.urgencyBentoActive]} 
-            onPress={() => setUrgency(!urgency)}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.urgencyIconCircle, urgency && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-              <Zap size={22} color={urgency ? '#FFF' : '#EF4444'} fill={urgency ? '#FFF' : 'none'} />
-            </View>
-            <View>
-              <Text style={[styles.urgencyTitle, urgency && { color: '#FFF' }]}>Urgent</Text>
-              <Text style={[styles.urgencyDesc, urgency && { color: 'rgba(255,255,255,0.7)' }]}>Response &lt; 30m</Text>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.timeBento}>
-            <View style={styles.timeBentoHeader}>
-              <Timer size={16} color="#64748B" />
-              <Text style={styles.timeBentoTitle}>SCHEDULE</Text>
-            </View>
-            <View style={styles.timeOptionsContainer}>
-              {['ASAP', 'Today', 'Tomorrow'].map(t => (
-                <TouchableOpacity 
-                  key={t} 
-                  style={[styles.timeBentoChip, preferredTime === t && styles.timeBentoChipActive]}
-                  onPress={() => setPreferredTime(t)}
-                  activeOpacity={0.7}
+          {/* Category Selection */}
+          <View style={styles.section}>
+            <Text style={styles.labelLuxury}>CORE SERVICE</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+              {SERVICE_CATEGORIES.map(cat => (
+                <TouchableOpacity
+                  key={cat.id}
+                  onPress={() => setCategory(cat.id)}
+                  style={[styles.categoryChipLuxury, category === cat.id && styles.categoryChipActive]}
+                  activeOpacity={0.8}
                 >
-                  <Text style={[styles.timeBentoText, preferredTime === t && styles.timeBentoTextActive]}>{t}</Text>
+                  <Text style={[styles.categoryTextLuxury, category === cat.id && styles.categoryTextActive]}>{cat.name}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           </View>
-        </View>
 
-        {/* Location Selection */}
-        <TouchableOpacity style={styles.luxuryLocationCard} activeOpacity={0.8}>
-          <View style={styles.locIconLuxury}><MapPin size={22} color="#1D4ED8" /></View>
-          <View style={styles.locInfoLuxury}>
-            <Text style={styles.locTitleLuxury}>Deliver To</Text>
-            <Text style={styles.locSubLuxury} numberOfLines={1}>Apt 4B, Skyview Towers, Mumbai</Text>
-          </View>
-          <ChevronRight size={18} color="#CBD5E1" />
-        </TouchableOpacity>
+          {/* High-Fidelity Capture Card */}
+          <Surface style={styles.luxuryInputCard} elevation={2}>
+            <View style={styles.inputHeaderRow}>
+              <Text style={styles.labelLuxury}>DESCRIPTION</Text>
+              <View style={styles.aiHelperBadge}>
+                <Sparkles size={10} color="#7C3AED" />
+                <Text style={styles.aiHelperText}>AI ASSIST ACTIVE</Text>
+              </View>
+            </View>
 
-        {/* Bottom Action Area */}
-        <View style={styles.actionContainer}>
-          <View style={styles.securitySeal}>
-            <ShieldCheck size={14} color="#059669" />
-            <Text style={styles.securityText}>Verified Platform Specialists Only</Text>
-          </View>
-          
-          <TouchableOpacity 
-            style={[styles.premiumFindBtn, (!category || !description) && styles.premiumBtnDisabled]} 
-            onPress={handleSubmit}
-            disabled={!category || !description || isEstimating}
-            activeOpacity={0.9}
-          >
-            {isEstimating ? (
-              <ActivityIndicator color="#FFF" size="small" />
-            ) : (
-              <>
-                <Text style={styles.premiumFindBtnText}>Find Professionals</Text>
-                <View style={styles.arrowIconCircle}>
-                  <ArrowRight size={18} color="#111827" />
+            <TextInput
+              mode="flat"
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Describe the issue in detail..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              numberOfLines={4}
+              style={styles.textAreaLuxury}
+              underlineColor="transparent"
+              activeUnderlineColor="transparent"
+              cursorColor="#111827"
+            />
+
+            <TouchableOpacity style={[styles.mediaUploadBox, photoAdded && styles.mediaUploadActive]} onPress={handlePickImage} activeOpacity={0.7}>
+              {photoAdded ? (
+                <View style={styles.uploadRow}>
+                  <CheckCircle2 size={20} color="#059669" />
+                  <Text style={styles.uploadTextActive}>Visual evidence attached</Text>
+                  <X size={16} color="#64748B" style={{ marginLeft: 'auto' }} />
                 </View>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ height: 120 }} />
-      </ScrollView>
-
-      {/* AI Estimation Modal */}
-      <Portal>
-        <Modal
-          visible={showEstimation}
-          onDismiss={() => setShowEstimation(false)}
-          contentContainerStyle={styles.modalScroll}
-        >
-          <Surface style={styles.modalCard} elevation={8}>
-            <View style={styles.modalGlow} />
-            <View style={styles.aiBadgeLuxury}>
-              <Cpu size={14} color="#FFF" />
-              <Text style={styles.aiBadgeTextLuxury}>AI MARKET ANALYSIS</Text>
-            </View>
-            
-            <Text style={styles.modalHeaderTitleLuxury}>Price Analysis</Text>
-            <Text style={styles.modalHeaderSubtitle}>Based on market rates for {selectedCategory?.name} in your area</Text>
-
-            {/* Price Spectrum */}
-            <View style={styles.spectrumContainer}>
-              <View style={styles.spectrumItem}>
-                <Text style={styles.spectrumLabel}>LOW COMPLEXITY</Text>
-                <Text style={styles.spectrumPrice}>₹350-500</Text>
-              </View>
-              <View style={styles.spectrumSeparator} />
-              <View style={[styles.spectrumItem, styles.spectrumItemActive]}>
-                <Text style={[styles.spectrumLabel, { color: '#111827' }]}>MEDIUM COMPLEXITY</Text>
-                <Text style={[styles.spectrumPrice, { color: '#111827' }]}>₹600-900</Text>
-              </View>
-              <View style={styles.spectrumSeparator} />
-              <View style={styles.spectrumItem}>
-                <Text style={styles.spectrumLabel}>HIGH COMPLEXITY</Text>
-                <Text style={styles.spectrumPrice}>₹1k-1.5k</Text>
-              </View>
-            </View>
-
-            <View style={styles.estimationHero}>
-              <Text style={styles.estLabelLuxury}>ESTIMATED FAIR AVERAGE</Text>
-              <Text style={styles.estValueLuxury}>₹750</Text>
-              <View style={styles.accuracyTag}>
-                <Sparkles size={12} color="#7C3AED" />
-                <Text style={styles.accuracyText}>92% Price Certainty</Text>
-              </View>
-            </View>
-
-            <View style={styles.detailListLuxury}>
-              <View style={styles.detailItemLuxury}>
-                <View style={[styles.detailIconBox, { backgroundColor: '#F0F9FF' }]}><Info size={16} color="#0369A1" /></View>
-                <View style={styles.detailTextContent}>
-                  <Text style={styles.detailLabelLuxury}>Complexity Note</Text>
-                  <Text style={styles.detailValueLuxury}>Standard maintenance detected</Text>
+              ) : (
+                <View style={styles.uploadRow}>
+                  <Upload size={20} color="#64748B" />
+                  <Text style={styles.uploadText}>Add photos or videos of the issue</Text>
+                  <Plus size={16} color="#1D4ED8" style={{ marginLeft: 'auto' }} />
                 </View>
-              </View>
-              <View style={styles.detailItemLuxury}>
-                <View style={styles.detailIconBox}><Clock size={16} color="#64748B" /></View>
-                <View style={styles.detailTextContent}>
-                  <Text style={styles.detailLabelLuxury}>Est. Duration</Text>
-                  <Text style={styles.detailValueLuxury}>60 - 90 Minutes</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.modalActionsLuxury}>
-              <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setShowEstimation(false)}>
-                <Text style={styles.modalSecondaryText}>Adjust</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalPrimaryBtn} onPress={() => { setShowEstimation(false); navigation.navigate('WorkerMatching'); }}>
-                <Text style={styles.modalPrimaryText}>Match Now</Text>
-                <ArrowRight size={18} color="#FFF" />
-              </TouchableOpacity>
-            </View>
+              )}
+            </TouchableOpacity>
           </Surface>
-        </Modal>
-      </Portal>
+
+          {/* Urgency & Time Section - Premium Bento Style */}
+          <View style={styles.bentoSection}>
+            <TouchableOpacity
+              style={[styles.urgencyBento, urgency && styles.urgencyBentoActive]}
+              onPress={() => setUrgency(!urgency)}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.urgencyIconCircle, urgency && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                <Zap size={22} color={urgency ? '#FFF' : '#EF4444'} fill={urgency ? '#FFF' : 'none'} />
+              </View>
+              <View style={{ alignItems: 'center' }}>
+                <Text style={[styles.urgencyTitle, urgency && { color: '#FFF' }]}>Urgent</Text>
+                <Text style={[styles.urgencyDesc, urgency && { color: 'rgba(255,255,255,0.7)' }]}>Response &lt; 30m</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.timeBento}>
+              <View style={styles.timeBentoHeader}>
+                <Timer size={16} color="#64748B" />
+                <Text style={styles.timeBentoTitle}>SCHEDULE</Text>
+              </View>
+              <View style={styles.timeOptionsContainer}>
+                {['ASAP', 'Today', 'Tomorrow'].map(t => (
+                  <TouchableOpacity
+                    key={t}
+                    style={[styles.timeBentoChip, preferredTime === t && styles.timeBentoChipActive]}
+                    onPress={() => setPreferredTime(t)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.timeBentoText, preferredTime === t && styles.timeBentoTextActive]}>{t}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          {/* Location Selection */}
+          <TouchableOpacity style={styles.luxuryLocationCard} activeOpacity={0.8}>
+            <View style={styles.locIconLuxury}><MapPin size={22} color="#1D4ED8" /></View>
+            <View style={styles.locInfoLuxury}>
+              <Text style={styles.locTitleLuxury}>Deliver To</Text>
+              <Text style={styles.locSubLuxury} numberOfLines={1}>Apt 4B, Skyview Towers, Mumbai</Text>
+            </View>
+            <ChevronRight size={18} color="#CBD5E1" />
+          </TouchableOpacity>
+
+          {/* Bottom Action Area */}
+          <View style={styles.actionContainer}>
+            <View style={styles.securitySeal}>
+              <ShieldCheck size={14} color="#059669" />
+              <Text style={styles.securityText}>Verified Platform Specialists Only</Text>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.premiumFindBtn, (!category || !description) && styles.premiumBtnDisabled]}
+              onPress={handleSubmit}
+              disabled={!category || !description || isEstimating}
+              activeOpacity={0.9}
+            >
+              {isEstimating ? (
+                <ActivityIndicator color="#FFF" size="small" />
+              ) : (
+                <>
+                  <Text style={styles.premiumFindBtnText}>Find Professionals</Text>
+                  <View style={styles.arrowIconCircle}>
+                    <ArrowRight size={18} color="#111827" />
+                  </View>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* AI Estimation Overlay */}
+      {showEstimation && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15, 23, 42, 0.6)', zIndex: 1000, elevation: 100 }]}>
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 60, paddingBottom: 60 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <Surface style={styles.modalCard} elevation={8}>
+              <View style={styles.modalGlow} />
+              <View style={styles.aiBadgeLuxury}>
+                <Cpu size={14} color="#FFF" />
+                <Text style={styles.aiBadgeTextLuxury}>AI MARKET ANALYSIS</Text>
+              </View>
+
+              <Text style={styles.modalHeaderTitleLuxury}>Price Analysis</Text>
+              <Text style={styles.modalHeaderSubtitle}>Based on market rates for {selectedCategory?.name} in your area</Text>
+
+              {/* Price Spectrum */}
+              <View style={styles.spectrumContainer}>
+                <View style={styles.spectrumItem}>
+                  <Text style={styles.spectrumLabel}>LOW</Text>
+                  <Text style={styles.spectrumPrice}>₹350-500</Text>
+                </View>
+                <View style={styles.spectrumSeparator} />
+                <View style={[styles.spectrumItem, styles.spectrumItemActive]}>
+                  <Text style={[styles.spectrumLabel, { color: '#111827' }]}>MEDIUM</Text>
+                  <Text style={[styles.spectrumPrice, { color: '#111827' }]}>₹600-900</Text>
+                </View>
+                <View style={styles.spectrumSeparator} />
+                <View style={styles.spectrumItem}>
+                  <Text style={styles.spectrumLabel}>HIGH</Text>
+                  <Text style={styles.spectrumPrice}>₹1k-1.5k</Text>
+                </View>
+              </View>
+
+              <View style={styles.estimationHero}>
+                <Text style={styles.estLabelLuxury}>ESTIMATED FAIR AVERAGE</Text>
+                <Text style={styles.estValueLuxury}>₹750</Text>
+                <View style={styles.accuracyTag}>
+                  <Sparkles size={12} color="#7C3AED" />
+                  <Text style={styles.accuracyText}>92% Price Certainty</Text>
+                </View>
+              </View>
+
+              {/* Job Details Derived from AI */}
+              <View style={styles.detailListLuxury}>
+                <View style={styles.detailItemLuxury}>
+                  <View style={[styles.detailIconBox, { backgroundColor: '#F0F9FF' }]}><Info size={16} color="#0369A1" /></View>
+                  <View style={styles.detailTextContent}>
+                    <Text style={styles.detailLabelLuxury}>Complexity Note</Text>
+                    <Text style={styles.detailValueLuxury}>Standard maintenance detected</Text>
+                  </View>
+                </View>
+                <View style={styles.detailItemLuxury}>
+                  <View style={styles.detailIconBox}><Clock size={16} color="#64748B" /></View>
+                  <View style={styles.detailTextContent}>
+                    <Text style={styles.detailLabelLuxury}>Est. Duration</Text>
+                    <Text style={styles.detailValueLuxury}>60 - 90 Minutes</Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.modalActionsLuxury}>
+                <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setShowEstimation(false)}>
+                  <Text style={styles.modalSecondaryText}>Adjust</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modalPrimaryBtn} onPress={() => { setShowEstimation(false); navigation.navigate('WorkerMatching'); }}>
+                  <Text style={styles.modalPrimaryText}>Match Now</Text>
+                  <ArrowRight size={18} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            </Surface>
+          </ScrollView>
+        </View>
+      )}
+
     </Layout>
   );
 }
@@ -279,6 +283,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 24,
     gap: 32,
+    paddingBottom: 120,
   },
   stepGroup: {
     gap: 8,
@@ -307,9 +312,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   categoryChipLuxury: {
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
     backgroundColor: '#FFF',
     borderWidth: 1,
     borderColor: '#F1F5F9',
@@ -323,7 +328,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   categoryTextLuxury: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#475569',
     fontWeight: '700',
   },
@@ -332,9 +337,9 @@ const styles = StyleSheet.create({
   },
   luxuryInputCard: {
     backgroundColor: '#FFF',
-    borderRadius: 32,
-    padding: 24,
-    gap: 20,
+    borderRadius: 24,
+    padding: 20,
+    gap: 16,
     borderWidth: 1,
     borderColor: '#F8FAFC',
   },
@@ -360,10 +365,10 @@ const styles = StyleSheet.create({
   },
   textAreaLuxury: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 20,
+    borderRadius: 16,
     fontSize: 16,
     fontWeight: '500',
-    minHeight: 120,
+    minHeight: 100,
     paddingTop: 12,
   },
   mediaUploadBox: {
@@ -401,12 +406,13 @@ const styles = StyleSheet.create({
   urgencyBento: {
     flex: 1,
     backgroundColor: '#FFF',
-    borderRadius: 32,
-    padding: 24,
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
     borderColor: '#F1F5F9',
     gap: 16,
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   urgencyBentoActive: {
     backgroundColor: '#EF4444',
@@ -424,18 +430,20 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
     color: '#1E293B',
+    textAlign: 'center',
   },
   urgencyDesc: {
     fontSize: 11,
     color: '#94A3B8',
     fontWeight: '700',
     marginTop: 2,
+    textAlign: 'center',
   },
   timeBento: {
     flex: 1.2,
     backgroundColor: '#FFF',
-    borderRadius: 32,
-    padding: 24,
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
     borderColor: '#F1F5F9',
     gap: 16,
@@ -478,8 +486,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFF',
-    padding: 20,
-    borderRadius: 28,
+    padding: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#F1F5F9',
     gap: 16,
@@ -523,15 +531,15 @@ const styles = StyleSheet.create({
   },
   premiumFindBtn: {
     backgroundColor: '#111827',
-    height: 72,
-    borderRadius: 24,
+    height: 56,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 15,
+    elevation: 6,
   },
   premiumBtnDisabled: {
     backgroundColor: '#E2E8F0',
@@ -541,13 +549,13 @@ const styles = StyleSheet.create({
   premiumFindBtnText: {
     flex: 1,
     color: '#FFF',
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
   },
   arrowIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: '#FFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -635,6 +643,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     paddingVertical: 10,
     borderRadius: 14,
+    width: '100%',
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 5,

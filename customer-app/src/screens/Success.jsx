@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions, Animated, Platform } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions, Animated, Platform, KeyboardAvoidingView } from 'react-native';
 import { Text, TextInput, Surface, Divider } from 'react-native-paper';
 import { CheckCircle2, User, Camera, Star, ArrowLeft, Image as ImageIcon, Sparkles, MessageSquare, ShieldCheck, ChevronRight, Share2, Heart, Award } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,7 +25,7 @@ export default function Success({ route }) {
     if (showPaymentHeader) {
       const timer = setTimeout(() => {
         setShowPaymentHeader(false);
-      }, 4500); 
+      }, 4500);
       return () => clearTimeout(timer);
     }
   }, [showPaymentHeader]);
@@ -102,135 +102,137 @@ export default function Success({ route }) {
 
   return (
     <Layout>
-      <Header 
-        title={selectedJob ? "Service Review" : "Rate Your Pros"} 
+      <Header
+        title={selectedJob ? "Service Review" : "Rate Your Pros"}
         showBack
         onBack={selectedJob ? () => setSelectedJob(null) : undefined}
       />
-      <ScrollView contentContainerStyle={styles.scrollContentLuxury} showsVerticalScrollIndicator={false}>
-        
-        {showPaymentHeader && <SuccessHeader />}
-        
-        {!selectedJob ? (
-          <View style={styles.rateListingSection}>
-            <View style={styles.listingHeaderLuxury}>
-              <Text style={styles.listingTitleLuxury}>Experience History</Text>
-              <Text style={styles.listingSubLuxury}>Select a professional to share your thoughts</Text>
-            </View>
-            <View style={styles.rateGridLuxury}>
-              {completedJobs.map(job => (
-                <TouchableOpacity 
-                  key={job.id} 
-                  style={styles.rateItemCardLuxury}
-                  onPress={() => setSelectedJob(job)}
-                  activeOpacity={0.8}
-                >
-                  <View style={styles.rateItemAvatarLuxury}>
-                    <Text style={styles.rateItemInitialLuxury}>{job.worker?.name?.charAt(0)}</Text>
-                    <View style={styles.rateItemLevelBadge}><Star size={8} color="#FFF" fill="#FFF" /></View>
-                  </View>
-                  <View style={styles.rateItemInfoLuxury}>
-                    <Text style={styles.rateItemNameLuxury}>{job.worker?.name}</Text>
-                    <Text style={styles.rateItemMetaLuxury}>{job.category} • {job.date}</Text>
-                  </View>
-                  <View style={styles.rateActionIconCircle}>
-                    <ChevronRight size={16} color="#64748B" />
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ) : (
-          <Surface style={styles.luxuryReviewForm} elevation={4}>
-            {/* Context Hero */}
-            <View style={styles.reviewContextHero}>
-              <View style={styles.workerHeroAvatar}>
-                <Text style={styles.workerHeroInitial}>{selectedJob.worker?.name?.charAt(0)}</Text>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        <ScrollView contentContainerStyle={styles.scrollContentLuxury} showsVerticalScrollIndicator={false}>
+
+          {showPaymentHeader && <SuccessHeader />}
+
+          {!selectedJob ? (
+            <View style={styles.rateListingSection}>
+              <View style={styles.listingHeaderLuxury}>
+                <Text style={styles.listingTitleLuxury}>Experience History</Text>
+                <Text style={styles.listingSubLuxury}>Select a professional to share your thoughts</Text>
               </View>
-              <View style={styles.workerHeroDetails}>
-                <Text style={styles.reviewHeroTitle}>Reflect on your care</Text>
-                <Text style={styles.reviewHeroSub}>Your session with {selectedJob.worker?.name} has ended</Text>
+              <View style={styles.rateGridLuxury}>
+                {completedJobs.map(job => (
+                  <TouchableOpacity
+                    key={job.id}
+                    style={styles.rateItemCardLuxury}
+                    onPress={() => setSelectedJob(job)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.rateItemAvatarLuxury}>
+                      <Text style={styles.rateItemInitialLuxury}>{job.worker?.name?.charAt(0)}</Text>
+                      <View style={styles.rateItemLevelBadge}><Star size={8} color="#FFF" fill="#FFF" /></View>
+                    </View>
+                    <View style={styles.rateItemInfoLuxury}>
+                      <Text style={styles.rateItemNameLuxury}>{job.worker?.name}</Text>
+                      <Text style={styles.rateItemMetaLuxury}>{job.category} • {job.date}</Text>
+                    </View>
+                    <View style={styles.rateActionIconCircle}>
+                      <ChevronRight size={16} color="#64748B" />
+                    </View>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
-
-            <Divider style={styles.formDividerLuxury} />
-
-            {/* Scale Section */}
-            <View style={styles.ratingScaleZone}>
-              <Text style={styles.scaleLabelLuxury}>SERVICE QUALITY</Text>
-              <View style={styles.starContainerLuxury}>
-                <StarRating rating={rating} setRating={setRating} size="xl" />
-              </View>
-              {rating > 0 && (
-                <Animated.View style={styles.sentimentBadgeLuxury}>
-                  <Text style={styles.sentimentTextLuxury}>
-                    {rating === 5 ? "Exceptional Craftsmanship" : 
-                     rating >= 4 ? "Premium Service" : 
-                     rating >= 3 ? "Standard Delivery" : "Needs Management"}
-                  </Text>
-                </Animated.View>
-              )}
-            </View>
-
-            {/* Critique Input */}
-            <View style={styles.critiqueSection}>
-              <View style={styles.critiqueHeaderRow}>
-                <Text style={styles.scaleLabelLuxury}>DETAILED INSIGHTS</Text>
-                <Text style={styles.countHint}>Optional</Text>
-              </View>
-              <TextInput
-                value={comment}
-                onChangeText={setComment}
-                placeholder="How was the punctuality, cleanup, and efficiency?"
-                placeholderTextColor="#94A3B8"
-                mode="flat"
-                multiline
-                numberOfLines={4}
-                style={styles.critiqueInputLuxury}
-                underlineColor="transparent"
-                activeUnderlineColor="transparent"
-              />
-            </View>
-
-            {/* Visual Evidence */}
-            <TouchableOpacity 
-              style={[styles.evidenceBoxLuxury, photoAdded && styles.evidenceBoxActive]} 
-              onPress={handlePickImage}
-              activeOpacity={0.7}
-            >
-              {photoAdded ? (
-                <View style={styles.evidenceRowLuxury}>
-                  <View style={styles.evidenceIconCircle}><ImageIcon size={18} color="#059669" /></View>
-                  <Text style={styles.evidenceTextActiveLuxury}>Visuals Captured</Text>
-                  <CheckCircle2 size={16} color="#059669" style={{ marginLeft: 'auto' }} />
+          ) : (
+            <Surface style={styles.luxuryReviewForm} elevation={4}>
+              {/* Context Hero */}
+              <View style={styles.reviewContextHero}>
+                <View style={styles.workerHeroAvatar}>
+                  <Text style={styles.workerHeroInitial}>{selectedJob.worker?.name?.charAt(0)}</Text>
                 </View>
-              ) : (
-                <View style={styles.evidenceRowLuxury}>
-                  <Camera size={20} color="#64748B" />
-                  <Text style={styles.evidenceTextPlaceholderLuxury}>Share a photo of the completed work</Text>
+                <View style={styles.workerHeroDetails}>
+                  <Text style={styles.reviewHeroTitle}>Reflect on your care</Text>
+                  <Text style={styles.reviewHeroSub}>Your session with {selectedJob.worker?.name} has ended</Text>
                 </View>
-              )}
-            </TouchableOpacity>
+              </View>
 
-            <View style={styles.formFooterLuxury}>
-              <TouchableOpacity 
-                style={[styles.submitBtnLuxury, rating === 0 && styles.submitBtnDisabledLuxury]}
-                onPress={handleSubmit}
-                disabled={rating === 0}
-                activeOpacity={0.9}
+              <Divider style={styles.formDividerLuxury} />
+
+              {/* Scale Section */}
+              <View style={styles.ratingScaleZone}>
+                <Text style={styles.scaleLabelLuxury}>SERVICE QUALITY</Text>
+                <View style={styles.starContainerLuxury}>
+                  <StarRating rating={rating} setRating={setRating} size="xl" />
+                </View>
+                {rating > 0 && (
+                  <Animated.View style={styles.sentimentBadgeLuxury}>
+                    <Text style={styles.sentimentTextLuxury}>
+                      {rating === 5 ? "Exceptional Craftsmanship" :
+                        rating >= 4 ? "Premium Service" :
+                          rating >= 3 ? "Standard Delivery" : "Needs Management"}
+                    </Text>
+                  </Animated.View>
+                )}
+              </View>
+
+              {/* Critique Input */}
+              <View style={styles.critiqueSection}>
+                <View style={styles.critiqueHeaderRow}>
+                  <Text style={styles.scaleLabelLuxury}>DETAILED INSIGHTS</Text>
+                  <Text style={styles.countHint}>Optional</Text>
+                </View>
+                <TextInput
+                  value={comment}
+                  onChangeText={setComment}
+                  placeholder="How was the punctuality, cleanup, and efficiency?"
+                  placeholderTextColor="#94A3B8"
+                  mode="flat"
+                  multiline
+                  numberOfLines={4}
+                  style={styles.critiqueInputLuxury}
+                  underlineColor="transparent"
+                  activeUnderlineColor="transparent"
+                />
+              </View>
+
+              {/* Visual Evidence */}
+              <TouchableOpacity
+                style={[styles.evidenceBoxLuxury, photoAdded && styles.evidenceBoxActive]}
+                onPress={handlePickImage}
+                activeOpacity={0.7}
               >
-                <Text style={styles.submitBtnTextLuxury}>Publish Public Review</Text>
-                <View style={styles.submitIconBoxLuxury}><Sparkles size={16} color="#111827" /></View>
+                {photoAdded ? (
+                  <View style={styles.evidenceRowLuxury}>
+                    <View style={styles.evidenceIconCircle}><ImageIcon size={18} color="#059669" /></View>
+                    <Text style={styles.evidenceTextActiveLuxury}>Visuals Captured</Text>
+                    <CheckCircle2 size={16} color="#059669" style={{ marginLeft: 'auto' }} />
+                  </View>
+                ) : (
+                  <View style={styles.evidenceRowLuxury}>
+                    <Camera size={20} color="#64748B" />
+                    <Text style={styles.evidenceTextPlaceholderLuxury}>Share a photo of the completed work</Text>
+                  </View>
+                )}
               </TouchableOpacity>
-              
-              <View style={styles.trustFooterLuxury}>
-                <ShieldCheck size={12} color="#94A3B8" />
-                <Text style={styles.trustFooterTextLuxury}>Your identity is protected. Feedback is public.</Text>
+
+              <View style={styles.formFooterLuxury}>
+                <TouchableOpacity
+                  style={[styles.submitBtnLuxury, rating === 0 && styles.submitBtnDisabledLuxury]}
+                  onPress={handleSubmit}
+                  disabled={rating === 0}
+                  activeOpacity={0.9}
+                >
+                  <Text style={styles.submitBtnTextLuxury}>Publish Public Review</Text>
+                  <View style={styles.submitIconBoxLuxury}><Sparkles size={16} color="#111827" /></View>
+                </TouchableOpacity>
+
+                <View style={styles.trustFooterLuxury}>
+                  <ShieldCheck size={12} color="#94A3B8" />
+                  <Text style={styles.trustFooterTextLuxury}>Your identity is protected. Feedback is public.</Text>
+                </View>
               </View>
-            </View>
-          </Surface>
-        )}
-      </ScrollView>
+            </Surface>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Layout>
   );
 }
@@ -416,8 +418,8 @@ const styles = StyleSheet.create({
   },
   luxuryReviewForm: {
     backgroundColor: '#FFF',
-    borderRadius: 36,
-    padding: 32,
+    borderRadius: 24,
+    padding: 24,
     borderWidth: 1,
     borderColor: '#F1F5F9',
   },
@@ -425,12 +427,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    marginBottom: 32,
+    marginBottom: 24,
   },
   workerHeroAvatar: {
     width: 60,
     height: 60,
-    borderRadius: 24,
+    borderRadius: 20,
     backgroundColor: '#1E1B4B',
     alignItems: 'center',
     justifyContent: 'center',
@@ -472,8 +474,8 @@ const styles = StyleSheet.create({
   },
   starContainerLuxury: {
     backgroundColor: '#F8FAFC',
-    padding: 24,
-    borderRadius: 24,
+    padding: 20,
+    borderRadius: 20,
     width: '100%',
     alignItems: 'center',
   },
@@ -508,10 +510,10 @@ const styles = StyleSheet.create({
   },
   critiqueInputLuxury: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 20,
+    borderRadius: 16,
     fontSize: 15,
     fontWeight: '500',
-    minHeight: 120,
+    minHeight: 100,
     color: '#1E293B',
   },
   evidenceBoxLuxury: {
@@ -519,9 +521,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: '#E2E8F0',
-    padding: 20,
-    borderRadius: 24,
-    marginBottom: 40,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 32,
   },
   evidenceBoxActive: {
     borderStyle: 'solid',
@@ -555,16 +557,16 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   submitBtnLuxury: {
-    height: 72,
+    height: 56,
     backgroundColor: '#111827',
-    borderRadius: 24,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
   },
   submitBtnDisabledLuxury: {
     backgroundColor: '#F1F5F9',
@@ -574,13 +576,13 @@ const styles = StyleSheet.create({
   submitBtnTextLuxury: {
     flex: 1,
     color: '#FFF',
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
   },
   submitIconBoxLuxury: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: '#FFF',
     alignItems: 'center',
     justifyContent: 'center',

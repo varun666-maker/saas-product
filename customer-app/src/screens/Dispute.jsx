@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Alert, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Surface, Divider, TextInput } from 'react-native-paper';
 import { AlertCircle, Send, ShieldAlert, ChevronRight, MessageSquare, Camera, Sparkles, CheckCircle2 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -57,88 +57,89 @@ export default function Dispute() {
   return (
     <Layout>
       <Header title="Report Concern" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* Support Hero */}
-        <Surface style={styles.supportHero} elevation={0}>
-          <View style={styles.supportHeroHeader}>
-            <View style={styles.shieldIconBox}>
-              <ShieldAlert size={32} color="#FFF" />
-            </View>
-            <View>
-              <Text style={styles.supportHeroTitle}>SafeHome Guarantee</Text>
-              <Text style={styles.supportHeroSub}>Your satisfaction is our priority.</Text>
-            </View>
-          </View>
-          <View style={styles.supportAlertBox}>
-            <AlertCircle size={16} color="#DC2626" />
-            <Text style={styles.supportAlertText}>All disputes are reviewed by independent moderators.</Text>
-          </View>
-        </Surface>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        <Surface style={styles.premiumFormCard} elevation={2}>
-          <View style={styles.formZone}>
-            <View style={styles.zoneHeader}>
-              <Sparkles size={16} color="#1D4ED8" />
-              <Text style={styles.zoneTitleText}>Select Primary Issue</Text>
+          {/* Support Hero */}
+          <Surface style={styles.supportHero} elevation={0}>
+            <View style={styles.supportHeroHeader}>
+              <View style={styles.shieldIconBox}>
+                <ShieldAlert size={32} color="#FFF" />
+              </View>
+              <View>
+                <Text style={styles.supportHeroTitle}>SafeHome Guarantee</Text>
+                <Text style={styles.supportHeroSub}>Your satisfaction is our priority.</Text>
+              </View>
             </View>
-            <View style={styles.radioContainer}>
-              <RadioGroup
-                options={options}
-                selectedValue={issue}
-                onValueChange={setIssue}
+            <View style={styles.supportAlertBox}>
+              <AlertCircle size={16} color="#DC2626" />
+              <Text style={styles.supportAlertText}>All disputes are reviewed by independent moderators.</Text>
+            </View>
+          </Surface>
+
+          <Surface style={styles.premiumFormCard} elevation={2}>
+            <View style={styles.formZone}>
+              <View style={styles.zoneHeader}>
+                <Sparkles size={16} color="#1D4ED8" />
+                <Text style={styles.zoneTitleText}>Select Primary Issue</Text>
+              </View>
+              <View style={styles.radioContainer}>
+                <RadioGroup
+                  options={options}
+                  selectedValue={issue}
+                  onValueChange={setIssue}
+                />
+              </View>
+            </View>
+
+            <Divider style={styles.formDividerPremium} />
+
+            <View style={styles.formZone}>
+              <View style={styles.zoneHeader}>
+                <MessageSquare size={16} color="#1D4ED8" />
+                <Text style={styles.zoneTitleText}>Detailed Explanation</Text>
+              </View>
+              <TextInput
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Please provide specifics: What went wrong? What was expected?"
+                mode="flat"
+                multiline
+                numberOfLines={5}
+                style={styles.premiumTextInputStyle}
+                underlineColor="transparent"
+                activeUnderlineColor="transparent"
               />
             </View>
-          </View>
 
-          <Divider style={styles.formDividerPremium} />
+            <TouchableOpacity style={styles.mediaUploadBtn} activeOpacity={0.7}>
+              <Camera size={20} color="#64748B" />
+              <Text style={styles.mediaBtnText}>Attach Evidence (Photos/Videos)</Text>
+            </TouchableOpacity>
 
-          <View style={styles.formZone}>
-            <View style={styles.zoneHeader}>
-              <MessageSquare size={16} color="#1D4ED8" />
-              <Text style={styles.zoneTitleText}>Detailed Explanation</Text>
-            </View>
-            <TextInput
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Please provide specifics: What went wrong? What was expected?"
-              mode="flat"
-              multiline
-              numberOfLines={5}
-              style={styles.premiumTextInputStyle}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-            />
-          </View>
+            <TouchableOpacity
+              style={[styles.premiumSubmitBtn, (!issue || !description || loading) && styles.btnDisabled]}
+              onPress={handleSubmit}
+              disabled={!issue || !description || loading}
+              activeOpacity={0.8}
+            >
+              {loading ? (
+                <Text style={styles.btnTextHeavy}>Processing...</Text>
+              ) : (
+                <>
+                  <Text style={styles.btnTextHeavy}>Submit Official Report</Text>
+                  <ChevronRight size={18} color="#FFF" />
+                </>
+              )}
+            </TouchableOpacity>
 
-          <TouchableOpacity style={styles.mediaUploadBtn} activeOpacity={0.7}>
-            <Camera size={20} color="#64748B" />
-            <Text style={styles.mediaBtnText}>Attach Evidence (Photos/Videos)</Text>
-          </TouchableOpacity>
+            <Text style={styles.disclaimerText}>
+              By submitting, you confirm that the information provided is accurate. False reports may result in account restriction.
+            </Text>
+          </Surface>
 
-          <TouchableOpacity 
-            style={[styles.premiumSubmitBtn, (!issue || !description || loading) && styles.btnDisabled]}
-            onPress={handleSubmit}
-            disabled={!issue || !description || loading}
-            activeOpacity={0.8}
-          >
-            {loading ? (
-              <Text style={styles.btnTextHeavy}>Processing...</Text>
-            ) : (
-              <>
-                <Text style={styles.btnTextHeavy}>Submit Official Report</Text>
-                <ChevronRight size={18} color="#FFF" />
-              </>
-            )}
-          </TouchableOpacity>
-
-          <Text style={styles.disclaimerText}>
-            By submitting, you confirm that the information provided is accurate. False reports may result in account restriction.
-          </Text>
-        </Surface>
-
-        <View style={{ height: 100 }} />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Layout>
   );
 }
@@ -147,6 +148,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 20,
+    paddingBottom: 100,
   },
   supportHero: {
     backgroundColor: '#1E293B',
@@ -255,14 +257,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#1E1B4B',
-    height: 70,
-    borderRadius: 20,
-    gap: 12,
-    marginTop: 32,
+    height: 56,
+    borderRadius: 18,
+    gap: 10,
+    marginTop: 28,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 8,
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
   },
   btnDisabled: {
     backgroundColor: '#E2E8F0',
@@ -271,8 +273,8 @@ const styles = StyleSheet.create({
   },
   btnTextHeavy: {
     color: '#FFF',
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 15,
+    fontWeight: '800',
   },
   disclaimerText: {
     textAlign: 'center',

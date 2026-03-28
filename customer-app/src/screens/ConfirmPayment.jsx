@@ -13,7 +13,7 @@ const METHODS = [
 
 export default function ConfirmPayment({ route }) {
   const navigation = useNavigation();
-  
+
   const job = route?.params?.job || { worker: { name: 'Ramesh Singh' }, category: 'Electrical Repair' };
   const charges = {
     service: 450,
@@ -29,7 +29,7 @@ export default function ConfirmPayment({ route }) {
     <Layout>
       <Header title="Final Payment" showBack />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
+
         {/* Order Details Header */}
         <View style={styles.orderSummaryHeader}>
           <View style={styles.workerBrief}>
@@ -53,7 +53,7 @@ export default function ConfirmPayment({ route }) {
             <Text style={styles.cardTitle}>Bill Details</Text>
             <Info size={16} color="#9CA3AF" />
           </View>
-          
+
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Service Charge</Text>
             <Text style={styles.priceValue}>₹{charges.service}</Text>
@@ -66,16 +66,16 @@ export default function ConfirmPayment({ route }) {
             <Text style={styles.priceLabel}>Spare Parts & Materials</Text>
             <Text style={styles.priceValue}>₹{charges.parts}</Text>
           </View>
-          
+
           <Divider style={styles.divider} />
-          
+
           <View style={styles.priceRow}>
             <View style={styles.labelWithIcon}>
               <Text style={styles.priceLabel}>Platform Convenience Fee</Text>
             </View>
             <Text style={styles.priceValue}>₹{charges.platform}</Text>
           </View>
-          
+
           <View style={styles.totalContainer}>
             <Text style={styles.totalLabel}>Amount to Pay</Text>
             <Text style={styles.totalValue}>₹{charges.total}</Text>
@@ -115,7 +115,7 @@ export default function ConfirmPayment({ route }) {
 
         {/* Action Buttons */}
         <View style={styles.actionContainer}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.mainPayBtn}
             onPress={() => navigation.navigate('Success', { job, amount: charges.total, isFreshPayment: true })}
           >
@@ -129,7 +129,7 @@ export default function ConfirmPayment({ route }) {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.disputeLink}
             onPress={() => navigation.navigate('Dispute')}
           >
@@ -150,7 +150,7 @@ export default function ConfirmPayment({ route }) {
 const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 100,
   },
   orderSummaryHeader: {
     flexDirection: 'row',

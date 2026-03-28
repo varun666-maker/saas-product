@@ -77,8 +77,8 @@ function MainTabs() {
         tabBarStyle: {
           borderTopWidth: 1,
           borderTopColor: '#F3F4F6',
-          height: 65,
-          paddingBottom: 10,
+          height: 75,
+          paddingBottom: 20,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
