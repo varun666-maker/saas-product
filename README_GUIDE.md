@@ -27,8 +27,9 @@ The backend is built with Express, TypeScript, and Prisma ORM.
    ```
 3. Verify your database connection string in [.env](file:///d:/projects/saas-product/saas-product/backend/.env):
    ```env
-   DATABASE_URL="postgresql://postgres.vbdxkuckkjvtsoztease:varun%40666kings@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres"
+   DATABASE_URL="postgresql://<user>:<password>@<host>:5432/<database>"
    ```
+   > ⚠️ Get the actual connection string from your Supabase project settings.
 4. Generate the Prisma client & seed the database (resets and populates dummy data):
    ```bash
    npm run prisma:generate
