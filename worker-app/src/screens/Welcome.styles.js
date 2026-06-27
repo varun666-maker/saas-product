@@ -1,0 +1,101 @@
+import { StyleSheet } from 'react-native';
+
+export default StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+  },
+  bgImage: {
+    flex: 1,
+  },
+  gradient: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    padding: 30,
+    paddingBottom: 60,
+  },
+  content: {
+    gap: 20,
+  },
+  taglineBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  tagline: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#10B981',
+    letterSpacing: 1,
+  },
+  title: {
+    fontSize: 42,
+    fontWeight: '900',
+    color: '#FFF',
+    lineHeight: 48,
+    letterSpacing: -1,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.7)',
+    lineHeight: 24,
+    fontWeight: '500',
+  },
+  featureRow: {
+    flexDirection: 'row',
+    gap: 24,
+    marginVertical: 10,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  featureText: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  startBtn: {
+    backgroundColor: '#2563EB',
+    height: 56,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    marginTop: 20,
+    shadowColor: '#2563EB',
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  btnText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FFF',
+  },
+  btnIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerNote: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.4)',
+    textAlign: 'center',
+    marginTop: 10,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+});

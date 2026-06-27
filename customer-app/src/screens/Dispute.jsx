@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
-import { Text, Surface, Divider, TextInput } from 'react-native-paper';
+import { View, ScrollView, StyleSheet, Alert, TouchableOpacity, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { Text, Surface, Divider } from 'react-native-paper';
+import { TextInput } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { AlertCircle, Send, ShieldAlert, ChevronRight, MessageSquare, Camera, Sparkles, CheckCircle2 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import RadioGroup from '../components/RadioGroup';
+import styles from './Dispute.styles';
 
 export default function Dispute() {
   const navigation = useNavigation();
@@ -13,6 +16,18 @@ export default function Dispute() {
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [evidenceUri, setEvidenceUri] = useState(null);
+
+  const handlePickEvidence = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') return;
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images', 'videos'],
+      allowsEditing: true,
+      quality: 1,
+    });
+    if (!result.canceled) setEvidenceUri(result.assets[0].uri);
+  };
 
   const options = [
     { label: 'Work Quality Issue', value: 'quality' },
@@ -58,7 +73,7 @@ export default function Dispute() {
     <Layout>
       <Header title="Report Concern" showBack />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
           {/* Support Hero */}
           <Surface style={styles.supportHero} elevation={0}>
@@ -80,7 +95,7 @@ export default function Dispute() {
           <Surface style={styles.premiumFormCard} elevation={2}>
             <View style={styles.formZone}>
               <View style={styles.zoneHeader}>
-                <Sparkles size={16} color="#1D4ED8" />
+                <Sparkles size={16} color="#2563EB" />
                 <Text style={styles.zoneTitleText}>Select Primary Issue</Text>
               </View>
               <View style={styles.radioContainer}>
@@ -96,25 +111,37 @@ export default function Dispute() {
 
             <View style={styles.formZone}>
               <View style={styles.zoneHeader}>
-                <MessageSquare size={16} color="#1D4ED8" />
+                <MessageSquare size={16} color="#2563EB" />
                 <Text style={styles.zoneTitleText}>Detailed Explanation</Text>
               </View>
               <TextInput
                 value={description}
                 onChangeText={setDescription}
                 placeholder="Please provide specifics: What went wrong? What was expected?"
-                mode="flat"
+                placeholderTextColor="#94A3B8"
                 multiline
                 numberOfLines={5}
                 style={styles.premiumTextInputStyle}
-                underlineColor="transparent"
-                activeUnderlineColor="transparent"
               />
             </View>
 
-            <TouchableOpacity style={styles.mediaUploadBtn} activeOpacity={0.7}>
-              <Camera size={20} color="#64748B" />
-              <Text style={styles.mediaBtnText}>Attach Evidence (Photos/Videos)</Text>
+            <TouchableOpacity 
+              style={[styles.mediaUploadBtn, evidenceUri && styles.mediaUploadActive]} 
+              onPress={handlePickEvidence}
+              activeOpacity={0.8}
+            >
+              {evidenceUri ? (
+                <>
+                  <CheckCircle2 size={24} color="#059669" />
+                  <Text style={[styles.mediaBtnText, { color: '#059669', flex: 1 }]}>Evidence Attached</Text>
+                  <Text style={styles.reuploadTextInline}>Tap to change</Text>
+                </>
+              ) : (
+                <>
+                  <Camera size={20} color="#64748B" />
+                  <Text style={styles.mediaBtnText}>Attach Evidence (Photos/Videos)</Text>
+                </>
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -143,201 +170,3 @@ export default function Dispute() {
     </Layout>
   );
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 20,
-    gap: 20,
-    paddingBottom: 100,
-  },
-  supportHero: {
-    backgroundColor: '#1E293B',
-    borderRadius: 28,
-    padding: 24,
-    gap: 20,
-    marginBottom: 10,
-  },
-  supportHeroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  shieldIconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: '#EF4444',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#EF4444',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  supportHeroTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-  supportHeroSub: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
-    fontWeight: '600',
-  },
-  supportAlertBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.2)',
-  },
-  supportAlertText: {
-    fontSize: 11,
-    color: '#EF4444',
-    fontWeight: '700',
-    flex: 1,
-  },
-  premiumFormCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 32,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 15,
-  },
-  formZone: {
-    gap: 16,
-  },
-  zoneHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  zoneTitleText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1E293B',
-  },
-  radioContainer: {
-    marginLeft: 4,
-  },
-  formDividerPremium: {
-    marginVertical: 24,
-    backgroundColor: '#F1F5F9',
-  },
-  premiumTextInputStyle: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    fontSize: 14,
-    color: '#334155',
-  },
-  mediaUploadBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    height: 60,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#E2E8F0',
-    marginTop: 24,
-  },
-  mediaBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  premiumSubmitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E1B4B',
-    height: 56,
-    borderRadius: 18,
-    gap: 10,
-    marginTop: 28,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  btnDisabled: {
-    backgroundColor: '#E2E8F0',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  btnTextHeavy: {
-    color: '#FFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  disclaimerText: {
-    textAlign: 'center',
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 24,
-    lineHeight: 18,
-    fontWeight: '500',
-    paddingHorizontal: 10,
-  },
-  successWrapper: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  successCardPremium: {
-    width: '100%',
-    backgroundColor: '#FFF',
-    borderRadius: 36,
-    padding: 40,
-    alignItems: 'center',
-    gap: 16,
-  },
-  successIconBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#ECFDF5',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  successTitleLarge: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  successSubLarge: {
-    textAlign: 'center',
-    fontSize: 15,
-    color: '#64748B',
-    lineHeight: 22,
-    fontWeight: '500',
-    marginBottom: 10,
-  },
-  timerLine: {
-    width: '100%',
-    height: 4,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  timerFill: {
-    width: '40%',
-    height: '100%',
-    backgroundColor: '#1D4ED8',
-  },
-  redirectLabel: {
-    fontSize: 11,
-    color: '#1D4ED8',
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    marginTop: 10,
-  },
-});

@@ -1,23 +1,24 @@
-import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Animated, Modal, Portal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Animated, Modal, Portal, ActivityIndicator } from 'react-native';
 import { Text, Surface, Divider, Button } from 'react-native-paper';
 import { MapPin, Clock, IndianRupee, ChevronRight, Zap, ShieldCheck, Briefcase, XCircle, Store, ExternalLink } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import api from '../services/api';
 
-const MOCK_FEED = [
-  { id: 1, category: 'Plumbing', title: 'Leaking Kitchen Sink', location: 'Worli, Mumbai', distance: '1.2 km', reward: '₹400 - ₹900', time: 'ASAP', urgency: true },
-  { id: 2, category: 'Electrical', title: 'Power Socket Short Circuit', location: 'Bandra West', distance: '3.5 km', reward: '₹300 - ₹1,200', time: 'Today', urgency: false },
-  { id: 3, category: 'AC Repair', title: 'AC Filter Replacement', location: 'Juhu, Mumbai', distance: '0.8 km', reward: '₹600 - ₹1,500', time: 'Tomorrow', urgency: true },
-];
+function JobFeedCard({ job, onAccept, onReject, isAccepting }) {
+  const category = job.categoryName || 'General';
+  const title = job.description || 'Service Request';
+  const location = job.address || 'Local Area';
+  const reward = job.price ? `₹${job.price}` : '₹750';
+  const time = job.preferredTime || (job.urgency ? 'Urgent' : 'ASAP');
 
-function JobFeedCard({ job, onAccept, onReject }) {
   return (
     <Surface style={styles.feedCard} elevation={2}>
       <View style={styles.cardHeader}>
         <View style={styles.categoryBadge}>
-          <Text style={styles.categoryBadgeText}>{job.category}</Text>
+          <Text style={styles.categoryBadgeText}>{category}</Text>
         </View>
         {job.urgency && (
           <View style={styles.urgencyBadge}>
@@ -27,16 +28,16 @@ function JobFeedCard({ job, onAccept, onReject }) {
         )}
       </View>
 
-      <Text style={styles.jobTitle}>{job.title}</Text>
+      <Text style={styles.jobTitle}>{title}</Text>
 
       <View style={styles.metaRow}>
         <View style={styles.metaItem}>
           <MapPin size={12} color="#64748B" />
-          <Text style={styles.metaText}>{job.location} ({job.distance})</Text>
+          <Text style={styles.metaText} numberOfLines={1}>{location}</Text>
         </View>
         <View style={styles.metaItem}>
           <Clock size={12} color="#64748B" />
-          <Text style={styles.metaText}>{job.time}</Text>
+          <Text style={styles.metaText}>{time}</Text>
         </View>
       </View>
 
@@ -45,7 +46,7 @@ function JobFeedCard({ job, onAccept, onReject }) {
       <View style={styles.cardFooter}>
         <View style={styles.rewardBox}>
           <Text style={styles.rewardLabel}>ESTIMATED REWARD</Text>
-          <Text style={styles.rewardValue}>{job.reward}</Text>
+          <Text style={styles.rewardValue}>{reward}</Text>
         </View>
         <View style={styles.cardActions}>
           <TouchableOpacity 
@@ -56,12 +57,19 @@ function JobFeedCard({ job, onAccept, onReject }) {
             <XCircle size={18} color="#EF4444" />
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.acceptBtn} 
+            style={[styles.acceptBtn, isAccepting && styles.acceptBtnDisabled]} 
             onPress={() => onAccept(job.id)}
+            disabled={isAccepting}
             activeOpacity={0.8}
           >
-            <Text style={styles.acceptBtnText}>Accept</Text>
-            <ChevronRight size={14} color="#FFF" />
+            {isAccepting ? (
+              <ActivityIndicator color="#FFF" size="small" />
+            ) : (
+              <>
+                <Text style={styles.acceptBtnText}>Accept</Text>
+                <ChevronRight size={14} color="#FFF" />
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -71,14 +79,73 @@ function JobFeedCard({ job, onAccept, onReject }) {
 
 export default function JobFeed() {
   const navigation = useNavigation();
-  const [jobs, setJobs] = useState(MOCK_FEED);
+  const [jobs, setJobs] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [acceptingId, setAcceptingId] = useState(null);
+
+  const fetchFeed = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Check if there is an active job in progress for this worker first
+      const historyRes = await api.get('/jobs/worker/history');
+      const historyData = historyRes.data || historyRes;
+      if (historyRes.success || historyRes.data?.success) {
+        const activeJob = (historyData.history || []).find(j => 
+          ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'PENDING_CUSTOMER_CONFIRMATION', 'COMPLETED'].includes(j.status)
+        );
+        if (activeJob) {
+          setIsLoading(false);
+          if (activeJob.status === 'COMPLETED') {
+            navigation.navigate('CompleteJob', { jobId: activeJob.id, workerId: activeJob.workerId });
+          } else {
+            navigation.navigate('ActiveJob', { jobId: activeJob.id });
+          }
+          return;
+        }
+      }
+
+      const res = await api.get('/jobs/feed');
+      const data = res.data || res;
+      if (res.success || res.data?.success) {
+        setJobs(data.feed || []);
+      }
+    } catch (error) {
+      console.error('Error fetching jobs feed:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFeed();
+    const unsubscribe = navigation.addListener('focus', () => {
+      fetchFeed();
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   const handleReject = (id) => {
     setJobs(prev => prev.filter(j => j.id !== id));
   };
 
-  const handleAccept = (id) => {
-    navigation.navigate('ActiveJob');
+  const handleAccept = async (id) => {
+    try {
+      setAcceptingId(id);
+      const res = await api.post(`/jobs/${id}/accept`);
+      const data = res.data || res;
+      if (res.success || res.data?.success) {
+        // Navigate to active job page
+        navigation.navigate('ActiveJob', { jobId: id });
+      } else {
+        alert(data.message || 'Failed to accept job');
+      }
+    } catch (error) {
+      console.error('Error accepting job:', error);
+      alert(error.response?.data?.message || 'Error accepting job.');
+    } finally {
+      setAcceptingId(null);
+    }
   };
 
   return (
@@ -127,6 +194,7 @@ export default function JobFeed() {
                 job={job} 
                 onAccept={handleAccept} 
                 onReject={handleReject} 
+                isAccepting={acceptingId === job.id}
               />
             ))
           ) : (
@@ -374,6 +442,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 10,
     elevation: 4,
+  },
+  acceptBtnDisabled: {
+    backgroundColor: '#93C5FD',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   acceptBtnText: {
     color: '#FFF',

@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Animated } from 'react-native';
-import { Text, Surface, Modal, Portal, Button, Divider } from 'react-native-paper';
-import { Star, MessageCircle, User, CheckCircle2, Clock, ClipboardList, Ban, Navigation, MapPin, ShieldCheck, Heart } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, Animated } from 'react-native';
+import { Text, Surface, Modal, Portal, Button, Divider, ActivityIndicator } from 'react-native-paper';
+import { Star, MessageCircle, User, CheckCircle2, Clock, Ban, Navigation, MapPin, ShieldCheck, Heart, Hourglass } from 'lucide-react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { MOCK_JOBS } from '../data/mockData';
+import api from '../services/api';
+import { getSocket } from '../services/socket';
 
 function ProInfoCard({ worker, onChat }) {
   if (!worker) return null;
@@ -62,7 +64,46 @@ function ArrivalCountdown({ minutes }) {
   );
 }
 
-function ModernTimeline({ steps, currentStep, customerConfirmed }) {
+function ModernTimeline({ steps, currentStep, customerConfirmed, timeline }) {
+  const getStepTime = (stepIndex) => {
+    if (!timeline) return null;
+    
+    const statusMap = {
+      0: ['Job Posted'],
+      1: ['Worker Accepted'],
+      2: ['Worker En Route', 'Worker on Route'],
+      3: ['Work In Progress'],
+      4: ['Customer Confirmed — Completed', 'Awaiting Customer Confirmation', 'Completed']
+    };
+    
+    const targetStatuses = statusMap[stepIndex];
+    if (!targetStatuses) return null;
+    
+    const entry = timeline.find(t => 
+      targetStatuses.some(status => t.status.toLowerCase() === status.toLowerCase())
+    );
+    
+    if (!entry || !entry.timestamp) return null;
+    
+    try {
+      const date = new Date(entry.timestamp);
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const getStepPrefix = (stepIndex) => {
+    const prefixes = {
+      0: 'Posted at',
+      1: 'Accepted at',
+      2: 'Started at',
+      3: 'Started at',
+      4: 'Completed at'
+    };
+    return prefixes[stepIndex] || 'Completed at';
+  };
+
   return (
     <View style={styles.modernTimeline}>
       <Text style={styles.timelineHeading}>Live Progress Tracking</Text>
@@ -71,6 +112,8 @@ function ModernTimeline({ steps, currentStep, customerConfirmed }) {
           const isCompleted = customerConfirmed ? true : i < currentStep;
           const isCurrent = !customerConfirmed && i === currentStep;
           const isLast = i === steps.length - 1;
+          const stepTime = getStepTime(i);
+          const prefix = getStepPrefix(i);
 
           return (
             <View key={i} style={styles.modernTimelineItem}>
@@ -94,7 +137,11 @@ function ModernTimeline({ steps, currentStep, customerConfirmed }) {
                     </Text>
                   </View>
                 )}
-                {isCompleted && <Text style={styles.completedTime}>Completed at {12 + i}:30 PM</Text>}
+                {isCompleted && (
+                  <Text style={styles.completedTime}>
+                    {stepTime ? `${prefix} ${stepTime}` : 'Done'}
+                  </Text>
+                )}
               </View>
             </View>
           );
@@ -106,10 +153,171 @@ function ModernTimeline({ steps, currentStep, customerConfirmed }) {
 
 export default function JobTracking() {
   const navigation = useNavigation();
-  const [activeJob, setActiveJob] = useState(MOCK_JOBS[0]);
+  const route = useRoute();
+
+  // Resolved job ID from route parameters or active state
+  const routeJobId = route?.params?.jobId;
+  const [activeJob, setActiveJob] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState(null);
   const [customerConfirmed, setCustomerConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [waitingForBill, setWaitingForBill] = useState(false);
+
+  // Pulsing animation for waiting state
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (waitingForBill) {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.15, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+  }, [waitingForBill]);
+
+  const fetchJobDetails = async () => {
+    try {
+      let targetJobId = routeJobId;
+      
+      // If no route jobId was passed (e.g. user clicked bottom tab directly), search history for any active job
+      if (!targetJobId || targetJobId === 'JOB123') {
+        const historyRes = await api.get('/jobs/customer/history');
+        const historyData = historyRes.data || historyRes;
+        if (historyData.success && Array.isArray(historyData.history)) {
+          const activeStatuses = ['OPEN', 'ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'PENDING_CUSTOMER_CONFIRMATION'];
+          const activeJobInHistory = historyData.history.find(j => activeStatuses.includes(j.status));
+          if (activeJobInHistory) {
+            targetJobId = activeJobInHistory.id;
+          } else {
+            targetJobId = null;
+          }
+        } else {
+          targetJobId = null;
+        }
+      }
+
+      if (!targetJobId) {
+        setActiveJob(null);
+        setIsLoading(false);
+        return;
+      }
+
+      const res = await api.get(`/jobs/${targetJobId}`);
+      const data = res.data || res;
+      if (data.success && data.job) {
+        setActiveJob(data.job);
+        if (data.job.status === 'PENDING_CUSTOMER_CONFIRMATION') {
+          setCustomerConfirmed(false);
+          setWaitingForBill(false);
+        } else if (data.job.status === 'COMPLETED' || data.job.status === 'CLOSED') {
+          setCustomerConfirmed(true);
+          setWaitingForBill(false);
+          
+          if (data.job.status === 'COMPLETED' && data.job.price) {
+            navigation.navigate('ConfirmPayment', {
+              job: data.job,
+              charges: {
+                service: data.job.serviceCharge || 0,
+                visit: data.job.visitCharge || 0,
+                parts: data.job.partsAmount || 0,
+                platform: 25,
+                total: data.job.price,
+                paymentMethod: data.job.paymentMethod || 'UPI'
+              }
+            });
+          }
+        }
+      } else {
+        setActiveJob(null);
+      }
+    } catch (err) {
+      console.error('[JobTracking] Fetch job details error:', err);
+      setActiveJob(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchJobDetails();
+    
+    const unsubscribe = navigation.addListener('focus', () => {
+      fetchJobDetails();
+    });
+
+    return unsubscribe;
+  }, [routeJobId, navigation]);
+
+  // Setup sockets and room joining
+  useEffect(() => {
+    const currentJobId = routeJobId || activeJob?.id;
+    if (!currentJobId || currentJobId === 'JOB123') return;
+
+    const socket = getSocket();
+
+    // Join room
+    socket.emit('join_job_room', { jobId: currentJobId });
+    console.log('[JobTracking] Joined room for job:', currentJobId);
+
+    const handleJobStatusUpdate = (data) => {
+      if (data.jobId === currentJobId) {
+        console.log('[JobTracking] Real-time job status update received:', data);
+        setActiveJob(prev => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            status: data.status,
+            currentStep: data.currentStep
+          };
+        });
+        if (data.status === 'COMPLETED') {
+          setCustomerConfirmed(true);
+        }
+      }
+    };
+
+    const handleNotification = (notif) => {
+      if (notif.jobId === currentJobId && notif.type === 'STATUS_CHANGE') {
+        console.log('[JobTracking] Notification status change, reloading...');
+        fetchJobDetails();
+      }
+    };
+
+    const handleBillReady = (data) => {
+      if (data.jobId !== currentJobId) return;
+      console.log('[JobTracking] bill_ready received:', data);
+      setWaitingForBill(false);
+      
+      // Navigate to ConfirmPayment with the actual charges from the worker
+      navigation.navigate('ConfirmPayment', {
+        job: activeJob,
+        charges: {
+          service: data.serviceCharge || 0,
+          visit: data.visitCharge || 0,
+          parts: data.partsAmount || 0,
+          platform: 25,
+          total: data.total || 0,
+          paymentMethod: data.paymentMethod || 'UPI',
+        }
+      });
+    };
+
+    socket.on('job_status_update', handleJobStatusUpdate);
+    socket.on('notification', handleNotification);
+    socket.on('bill_ready', handleBillReady);
+
+    return () => {
+      socket.emit('leave_job_room', { jobId: currentJobId });
+      socket.off('job_status_update', handleJobStatusUpdate);
+      socket.off('notification', handleNotification);
+      socket.off('bill_ready', handleBillReady);
+    };
+  }, [routeJobId, activeJob?.id]);
 
   const CANCEL_REASONS = [
     'Worker delay too high',
@@ -123,11 +331,64 @@ export default function JobTracking() {
     navigation.navigate('Home');
   };
 
-  const simulateNext = () => {
-    if (activeJob.currentStep < 4) {
-      setActiveJob({ ...activeJob, currentStep: activeJob.currentStep + 1 });
+  const handleConfirmCompletion = async () => {
+    setConfirming(true);
+    try {
+      const currentJobId = routeJobId || activeJob?.id;
+      await api.post(`/jobs/${currentJobId}/confirm`);
+      setCustomerConfirmed(true);
+      setWaitingForBill(true);
+      console.log('[JobTracking] Customer confirmed job:', currentJobId);
+    } catch (err) {
+      console.error('[JobTracking] Confirm error:', err?.response?.data || err.message);
+      Alert.alert(
+        'Confirmation Failed',
+        err?.response?.data?.message || 'Could not confirm completion. Please try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setConfirming(false);
     }
   };
+
+  const TIMELINE_STEPS = ['Job Posted', 'Worker Accepted', 'Worker on Route', 'Work In Progress', 'Completed'];
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <Header title="SafeHome Tracking" showBack />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' }}>
+          <ActivityIndicator size="large" color="#2563EB" />
+          <Text style={{ marginTop: 12, color: '#64748B', fontWeight: '600' }}>Loading job progress...</Text>
+        </View>
+      </Layout>
+    );
+  }
+
+  if (!activeJob) {
+    return (
+      <Layout>
+        <Header title="SafeHome Tracking" showBack />
+        <View style={emptyStyles.container}>
+          <View style={emptyStyles.iconBox}>
+            <MapPin size={48} color="#2563EB" />
+          </View>
+          <Text style={emptyStyles.title}>No Active Booking</Text>
+          <Text style={emptyStyles.description}>
+            You don't have any ongoing service bookings right now. When you book a provider, you can track their progress here in real-time.
+          </Text>
+          <Button
+            mode="contained"
+            style={emptyStyles.button}
+            labelStyle={emptyStyles.buttonLabel}
+            onPress={() => navigation.navigate('HomeTab')}
+          >
+            Book a Service
+          </Button>
+        </View>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -141,7 +402,7 @@ export default function JobTracking() {
 
         <ProInfoCard 
           worker={activeJob.worker} 
-          onChat={() => navigation.navigate('Chat', { workerName: activeJob.worker?.name })} 
+          onChat={() => navigation.navigate('Chat', { jobId: activeJob.id, workerName: activeJob.worker?.name })} 
         />
 
         {activeJob.currentStep >= 1 && activeJob.currentStep < 4 && (
@@ -149,32 +410,46 @@ export default function JobTracking() {
         )}
 
         <Surface style={styles.progressContainer} elevation={1}>
-          <ModernTimeline steps={activeJob.timeline} currentStep={activeJob.currentStep} customerConfirmed={customerConfirmed} />
+          <ModernTimeline 
+            steps={TIMELINE_STEPS} 
+            currentStep={activeJob.currentStep} 
+            customerConfirmed={customerConfirmed} 
+            timeline={activeJob.timeline}
+          />
         </Surface>
 
         {activeJob.currentStep < 4 ? (
-          <TouchableOpacity style={styles.simBtn} onPress={simulateNext}>
-            <Text style={styles.simBtnText}>
-              {activeJob.currentStep === 3 ? 'Sync Worker Status Done' : 'Next Step (Simulation)'}
+          null
+        ) : waitingForBill ? (
+          /* ── WAITING FOR WORKER BILL STATE ── */
+          <Surface style={styles.waitingCard} elevation={3}>
+            <Animated.View style={[styles.waitingIconBg, { transform: [{ scale: pulseAnim }] }]}>
+              <Hourglass size={28} color="#059669" />
+            </Animated.View>
+            <Text style={styles.waitingTitle}>Waiting for Bill</Text>
+            <Text style={styles.waitingSub}>
+              You confirmed the work ✓ The worker is preparing your final bill. It will appear here automatically.
             </Text>
-          </TouchableOpacity>
+            <ActivityIndicator color="#059669" size="small" style={{ marginTop: 8 }} />
+          </Surface>
         ) : !customerConfirmed ? (
-          <TouchableOpacity style={styles.confirmBtn} onPress={() => setCustomerConfirmed(true)}>
-            <View style={styles.confirmIconBox}><CheckCircle2 size={24} color="#FFF" /></View>
+          <TouchableOpacity
+            style={[styles.confirmBtn, confirming && styles.btnDisabled]}
+            onPress={handleConfirmCompletion}
+            disabled={confirming}
+          >
+            <View style={styles.confirmIconBox}>
+              {confirming
+                ? <ActivityIndicator color="#FFF" size="small" />
+                : <CheckCircle2 size={24} color="#FFF" />
+              }
+            </View>
             <View>
               <Text style={styles.confirmBtnTitle}>Confirm Work is Completed</Text>
               <Text style={styles.confirmBtnSub}>Verify the results before payment</Text>
             </View>
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={styles.payBtnMain}
-            onPress={() => navigation.navigate('ConfirmPayment', { job: activeJob })}
-          >
-            <Text style={styles.payBtnText}>Proceed to Secure Payment</Text>
-            <ShieldCheck size={20} color="#FFF" />
-          </TouchableOpacity>
-        )}
+        ) : null}
 
         {!customerConfirmed && (
           <TouchableOpacity style={styles.cancelLink} onPress={() => setShowCancelModal(true)}>
@@ -182,7 +457,6 @@ export default function JobTracking() {
             <Text style={styles.cancelLinkText}>Emergency Cancellation</Text>
           </TouchableOpacity>
         )}
-
 
       </ScrollView>
 
@@ -586,5 +860,84 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     backgroundColor: '#EF4444',
+  },
+  /* Waiting for worker bill state */
+  waitingCard: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 28,
+    padding: 28,
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+  },
+  waitingIconBg: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  waitingTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#166534',
+    marginTop: 4,
+  },
+  waitingSub: {
+    fontSize: 13,
+    color: '#16A34A',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  btnDisabled: {
+    opacity: 0.6,
+  },
+});
+
+const emptyStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 32,
+  },
+  iconBox: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  description: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 32,
+  },
+  button: {
+    backgroundColor: '#2563EB',
+    borderRadius: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    width: '100%',
+    maxWidth: 220,
+  },
+  buttonLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

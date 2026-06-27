@@ -8,7 +8,7 @@ export default function JobInfoCard({ serviceName, customerName }) {
     <Surface style={styles.card} elevation={1}>
       <View style={styles.row}>
         <View style={styles.iconBox}>
-          <Briefcase size={24} color="#1D4ED8" />
+          <Briefcase size={24} color="#2563EB" />
         </View>
         <View style={styles.info}>
           <Text style={styles.label}>Service</Text>

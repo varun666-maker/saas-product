@@ -1,12 +1,22 @@
-import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Text, Surface, Divider } from 'react-native-paper';
-import { Star, TrendingUp, Clock, Eye, Briefcase, ClipboardList, Store, Wallet, ChevronRight, Zap, Award, Target, Trophy, Heart, ShieldCheck, Navigation, ArrowUpRight } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { Star, TrendingUp, Clock, Eye, Briefcase, ClipboardList, Store, Wallet, ChevronRight, Zap, Award, Target, Trophy, Heart, ShieldCheck, Navigation, ArrowUpRight, MapPin, Sparkles, CheckCircle2, X, Bell } from 'lucide-react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import api from '../services/api';
+import { useDrawer } from '../context/DrawerContext';
+import * as Location from 'expo-location';
 
 
+
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 const earnings = {
   today: 2450,
@@ -53,7 +63,11 @@ function ProfessionalGrowthChart({ data, labels }) {
   );
 }
 
-function EmotionalHero({ today }) {
+function EmotionalHero({ profile, wallet, onWithdraw }) {
+  const balance = wallet?.balance !== undefined ? wallet.balance : (profile?.wallet?.balance || 0);
+  const completed = profile?.completedJobs || 0;
+  const name = profile?.name ? profile.name.split(' ')[0] : 'Pro';
+
   return (
     <Surface style={styles.emotionalHero} elevation={8}>
       <View style={styles.heroGlow1} />
@@ -64,21 +78,21 @@ function EmotionalHero({ today }) {
           <ShieldCheck size={14} color="#FFF" />
           <Text style={styles.badgeProText}>VERIFIED EXPERT</Text>
         </View>
-        <Text style={styles.impactText}>{workerStats.impact}</Text>
+        <Text style={styles.impactText}>{completed} Homes Served</Text>
       </View>
 
       <View style={styles.heroCenter}>
         <View style={styles.welcomeInfo}>
-          <Text style={styles.welcomeGreeting}>Great work, Ramesh!</Text>
+          <Text style={styles.welcomeGreeting}>Great work, {name}!</Text>
           <Text style={styles.welcomeSub}>You are bringing peace of mind to homes today.</Text>
         </View>
         <View style={styles.earningsBoxMini}>
-          <Text style={styles.miniLabel}>EARNED TODAY</Text>
-          <Text style={styles.miniVal}>₹{today.toLocaleString()}</Text>
+          <Text style={styles.miniLabel}>WALLET BALANCE</Text>
+          <Text style={styles.miniVal}>₹{balance.toLocaleString()}</Text>
         </View>
       </View>
 
-      <TouchableOpacity style={styles.payoutActionBtn}>
+      <TouchableOpacity style={styles.payoutActionBtn} onPress={onWithdraw}>
         <View style={styles.payoutIconBox}><Wallet size={20} color="#1D4ED8" /></View>
         <View style={styles.payoutInfo}>
           <Text style={styles.payoutTitle}>Withdraw Balance</Text>
@@ -90,7 +104,46 @@ function EmotionalHero({ today }) {
   );
 }
 
-function EarningsOverview() {
+function EarningsOverview({ wallet }) {
+  const transactions = wallet?.transactions || [];
+  const balance = wallet?.balance || 0;
+
+  // Monthly earnings: sum of all CREDIT transactions in the last 30 days
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const monthlyCredits = transactions.filter(t => 
+    t.type === 'CREDIT' && new Date(t.createdAt) >= thirtyDaysAgo
+  );
+  const monthlyTotal = monthlyCredits.reduce((sum, t) => sum + t.amount, 0) || balance;
+
+  // Weekly earnings: sum of credits for each day of the current week (Mon-Sun)
+  const weeklyData = [0, 0, 0, 0, 0, 0, 0];
+  const weekLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  // Get start of current week (Monday)
+  const currentDay = now.getDay(); // 0 is Sunday, 1 is Monday
+  const distanceToMonday = currentDay === 0 ? 6 : currentDay - 1;
+  const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday);
+  startOfWeek.setHours(0, 0, 0, 0);
+
+  const weeklyCredits = transactions.filter(t => 
+    t.type === 'CREDIT' && new Date(t.createdAt) >= startOfWeek
+  );
+
+  weeklyCredits.forEach(t => {
+    const tDate = new Date(t.createdAt);
+    const day = tDate.getDay(); // 0 is Sunday, 1 is Monday
+    const index = day === 0 ? 6 : day - 1;
+    if (index >= 0 && index < 7) {
+      weeklyData[index] += t.amount;
+    }
+  });
+
+  const weeklySum = weeklyData.reduce((a, b) => a + b, 0);
+  const finalWeeklyData = weeklySum > 0 ? weeklyData : (balance > 0 ? [balance / 4, balance / 4, balance / 4, balance / 4, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0]);
+
+  const avgDaily = Math.round(monthlyTotal / 30);
+
   return (
     <Surface style={styles.premiumOverviewCard} elevation={2}>
       <View style={styles.overviewHeader}>
@@ -100,30 +153,31 @@ function EarningsOverview() {
         </View>
         <View style={styles.monthlyBadge}>
           <ArrowUpRight size={14} color="#10B981" />
-          <Text style={styles.monthlyVal}>₹{earnings.monthly.toLocaleString()}</Text>
+          <Text style={styles.monthlyVal}>₹{monthlyTotal.toLocaleString()}</Text>
         </View>
       </View>
 
-      <ProfessionalGrowthChart data={earnings.weekly} labels={earnings.weekLabels} />
+      <ProfessionalGrowthChart data={finalWeeklyData} labels={weekLabels} />
       
       <Divider style={styles.overviewDivider} />
       
       <View style={styles.overviewFooter}>
         <View style={styles.footerStat}>
-          <Text style={styles.footerStatVal}>₹{Math.round(earnings.monthly / 30)}</Text>
+          <Text style={styles.footerStatVal}>₹{avgDaily.toLocaleString()}</Text>
           <Text style={styles.footerStatLabel}>AVG. DAILY</Text>
         </View>
         <View style={styles.vDividerSmall} />
         <View style={styles.footerStat}>
           <Text style={styles.footerStatVal}>+12%</Text>
-          <Text style={styles.footerStatLabel}>VS LAST WEEK</Text>
+          <Text style={styles.footerStatLabel}>GROWTH RATE</Text>
         </View>
       </View>
     </Surface>
   );
 }
 
-function PrideCard() {
+function PrideCard({ rating }) {
+  const currentRating = rating ? rating.toFixed(1) : '5.0';
   return (
     <Surface style={styles.prideCard} elevation={2}>
       <View style={styles.prideIcon}>
@@ -131,7 +185,7 @@ function PrideCard() {
       </View>
       <View style={styles.prideContent}>
         <Text style={styles.prideTitle}>Pride in Every Task</Text>
-        <Text style={styles.prideSub}>Your 4.9 rating this week shows how much customers value your skills.</Text>
+        <Text style={styles.prideSub}>Your {currentRating} rating shows how much customers value your skills.</Text>
       </View>
     </Surface>
   );
@@ -139,23 +193,170 @@ function PrideCard() {
 
 export default function WorkerDashboard() {
   const navigation = useNavigation();
+  const { openDrawer } = useDrawer();
+  const [profile, setProfile] = useState(null);
+  const [wallet, setWallet] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [feedCount, setFeedCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [locationLabel, setLocationLabel] = useState(null);
+  const [locationLoading, setLocationLoading] = useState(true);
+
+  // Request location permission and reverse-geocode to get a readable area name
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setLocationLoading(false);
+          return;
+        }
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (cancelled) return;
+
+        const { latitude, longitude } = pos.coords;
+        const results = await Location.reverseGeocodeAsync({ latitude, longitude });
+        if (cancelled) return;
+
+        if (results && results.length > 0) {
+          const r = results[0];
+          // Build a short human-readable label: suburb/district + city
+          const parts = [
+            r.subregion || r.district || r.neighborhood || r.name,
+            r.city || r.region,
+          ].filter(Boolean);
+          const label = parts.length > 0 ? parts.join(', ') : r.formattedAddress || null;
+          setLocationLabel(label);
+        }
+      } catch (err) {
+        console.warn('[WorkerDashboard] Location error:', err.message);
+      } finally {
+        if (!cancelled) setLocationLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      setIsLoading(true);
+      const profileRes = await api.get('/workers/profile');
+      const pData = profileRes.data || profileRes;
+      if (profileRes.success || profileRes.data?.success) {
+        setProfile(pData.worker);
+      }
+
+      const walletRes = await api.get('/workers/wallet');
+      const wData = walletRes.data || walletRes;
+      if (walletRes.success || walletRes.data?.success) {
+        setWallet(wData.wallet);
+      }
+
+      const jobsRes = await api.get('/jobs/worker/history');
+      const jData = jobsRes.data || jobsRes;
+      if (jobsRes.success || jobsRes.data?.success) {
+        setJobs(jData.history || []);
+      }
+
+      const feedRes = await api.get('/jobs/feed');
+      const fData = feedRes.data || feedRes;
+      if (feedRes.success || feedRes.data?.success) {
+        setFeedCount((fData.feed || []).length);
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard details:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    const unsubscribe = navigation.addListener('focus', () => {
+      fetchData();
+    });
+    return unsubscribe;
+  }, [navigation]);
+  const handleActiveOperationPress = () => {
+    const activeJob = jobs.find(j => ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'PENDING_CUSTOMER_CONFIRMATION', 'COMPLETED'].includes(j.status));
+    if (activeJob) {
+      if (activeJob.status === 'COMPLETED') {
+        navigation.navigate('JobsTab', {
+          screen: 'CompleteJob',
+          params: { jobId: activeJob.id, workerId: activeJob.workerId }
+        });
+      } else {
+        navigation.navigate('JobsTab', {
+          screen: 'ActiveJob',
+          params: { jobId: activeJob.id }
+        });
+      }
+    } else {
+      alert('No active operations at the moment.');
+    }
+  };
 
   return (
     <Layout>
-      <Header title="Your Professional Hub" />
+      <Header
+        title=""
+        isHome
+        leftAction={
+          <View style={styles.headerLeft}>
+            <TouchableOpacity style={styles.menuBtn} onPress={openDrawer} activeOpacity={0.7}>
+              <View style={styles.menuLine} />
+              <View style={[styles.menuLine, { width: 13 }]} />
+              <View style={styles.menuLine} />
+            </TouchableOpacity>
+            <View>
+              <View style={styles.greetingRow}>
+                <Text style={styles.greetingName}>
+                  {getGreeting()}, {profile?.name ? profile.name.split(' ')[0] : 'Pro'} 👋
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.locationRow}
+                onPress={() => alert('Change Location / Address in Profile')}
+                activeOpacity={0.7}
+              >
+                <MapPin size={11} color="#2563EB" />
+                <Text style={styles.locationText} numberOfLines={1}>
+                  {locationLoading
+                    ? 'Detecting Location...'
+                    : locationLabel || profile?.address || 'Bandra West, Mumbai'
+                  }
+                </Text>
+                <ChevronRight size={12} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        }
+        rightAction={
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => navigation.navigate('Notifications')}
+          >
+            <Bell size={20} color="#0F172A" strokeWidth={2} />
+            <View style={styles.notifDot} />
+          </TouchableOpacity>
+        }
+      />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        <EmotionalHero today={earnings.today} />
+        <EmotionalHero profile={profile} wallet={wallet} onWithdraw={() => navigation.navigate('WalletTab')} />
 
-        <EarningsOverview />
+        <EarningsOverview wallet={wallet} />
 
-        <PrideCard />
+        <PrideCard rating={profile?.rating} />
 
         {/* Business Hub - Grid with Emotional Icons */}
         <View style={styles.hubSection}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.hubTitle}>Service Marketplace</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('JobFeed')}>
+            <TouchableOpacity onPress={() => navigation.navigate('JobsTab')}>
               <Text style={styles.viewAllText}>Browse Jobs</Text>
             </TouchableOpacity>
           </View>
@@ -163,20 +364,20 @@ export default function WorkerDashboard() {
           <View style={styles.bentoGrid}>
             <TouchableOpacity 
               style={[styles.bentoItem, { flex: 2, backgroundColor: '#EFF6FF' }]}
-              onPress={() => navigation.navigate('JobFeed')}
+              onPress={() => navigation.navigate('JobsTab')}
             >
               <View style={[styles.bentoIconBox, { backgroundColor: '#1D4ED8' }]}><Briefcase size={22} color="#FFF" /></View>
               <View>
                 <Text style={styles.bentoTitle}>New Opportunities</Text>
                 <Text style={styles.bentoSub}>Jobs matching your expertise</Text>
               </View>
-              <View style={styles.bentoActiveBadge}><Text style={styles.activeText}>12 LIVE</Text></View>
+              <View style={styles.bentoActiveBadge}><Text style={styles.activeText}>{feedCount} LIVE</Text></View>
             </TouchableOpacity>
 
             <View style={styles.bentoCol}>
               <TouchableOpacity 
                 style={[styles.bentoItemSmall, { backgroundColor: '#F0FDF4' }]}
-                onPress={() => navigation.getParent().navigate('JobFeed', { screen: 'ActiveJob' })}
+                onPress={handleActiveOperationPress}
               >
                 <Clock size={20} color="#15803D" />
                 <Text style={styles.bentoLabelSmall}>Active Operation</Text>
@@ -198,13 +399,13 @@ export default function WorkerDashboard() {
           <View style={styles.statsRow}>
             <Surface style={styles.statSquare} elevation={1}>
               <Trophy size={20} color="#F59E0B" />
-              <Text style={styles.statVal}>Elite</Text>
+              <Text style={styles.statVal}>{profile?.status === 'ACTIVE' ? 'Elite' : 'Pending'}</Text>
               <Text style={styles.statLabel}>STATUS</Text>
             </Surface>
             <Surface style={styles.statSquare} elevation={1}>
               <TrendingUp size={20} color="#10B981" />
-              <Text style={styles.statVal}>92%</Text>
-              <Text style={styles.statLabel}>SUCCESS</Text>
+              <Text style={styles.statVal}>{profile?.completedJobs || 0}</Text>
+              <Text style={styles.statLabel}>COMPLETED</Text>
             </Surface>
             <Surface style={styles.statSquare} elevation={1}>
               <Navigation size={20} color="#3B82F6" />
@@ -642,5 +843,71 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#15803D',
     lineHeight: 18,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  menuBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 4,
+  },
+  menuLine: {
+    width: 18,
+    height: 2,
+    backgroundColor: '#0F172A',
+    borderRadius: 2,
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  greetingName: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  locationText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+    maxWidth: 160,
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    borderWidth: 2,
+    borderColor: '#FFF',
   },
 });

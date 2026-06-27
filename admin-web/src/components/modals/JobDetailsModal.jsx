@@ -5,14 +5,18 @@ import Badge from '../Badge';
 export default function JobDetailsModal({ job, isOpen, onClose }) {
   if (!isOpen || !job) return null;
 
-  const steps = [
-    { label: 'OPEN', status: 'completed' },
-    { label: 'ACCEPTED', status: 'completed' },
-    { label: 'ON_THE_WAY', status: 'current' },
-    { label: 'WORK_STARTED', status: 'upcoming' },
-    { label: 'COMPLETED', status: 'upcoming' },
-    { label: 'CLOSED', status: 'upcoming' },
-  ];
+  const statusOrder = ['OPEN', 'ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'COMPLETED', 'CLOSED'];
+  const currentIndex = statusOrder.indexOf(job.status?.toUpperCase() || 'OPEN');
+  
+  const steps = statusOrder.map((label, index) => {
+    let status = 'upcoming';
+    if (index < currentIndex || job.status?.toUpperCase() === 'CLOSED') {
+      status = 'completed';
+    } else if (index === currentIndex) {
+      status = 'current';
+    }
+    return { label, status };
+  });
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

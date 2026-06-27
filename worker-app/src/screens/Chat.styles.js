@@ -1,0 +1,80 @@
+import { StyleSheet, Platform, StatusBar } from 'react-native';
+
+export default StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  chatHeaderInner: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  avatarMini: {
+    width: 42, height: 42, borderRadius: 14,
+    backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center',
+    position: 'relative', borderWidth: 1, borderColor: '#BFDBFE',
+  },
+  onlineDot: {
+    position: 'absolute', bottom: 0, right: 0,
+    width: 10, height: 10, borderRadius: 5,
+    backgroundColor: '#10B981', borderWidth: 2, borderColor: '#FFF',
+  },
+  headerUserName: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  headerUserStatus: { fontSize: 11, color: '#10B981', fontWeight: '600' },
+  moreBtn: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 14, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  chatList: { padding: 20, gap: 12, paddingBottom: 24 },
+  dateStamp: { alignItems: 'center', marginVertical: 8 },
+  dateStampText: {
+    fontSize: 10, fontWeight: '800', color: '#94A3B8', letterSpacing: 1,
+    backgroundColor: '#F1F5F9', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8,
+  },
+  messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '82%' },
+  messageRowMe: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
+  messageRowOther: { alignSelf: 'flex-start' },
+  bubbleAvatar: {
+    width: 28, height: 28, borderRadius: 9,
+    backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center',
+    marginBottom: 4, borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  bubble: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 20, maxWidth: '100%' },
+  bubbleMe: {
+    backgroundColor: '#2563EB', borderBottomRightRadius: 4,
+    shadowColor: '#2563EB', shadowOpacity: 0.2, shadowRadius: 8, elevation: 2,
+  },
+  bubbleOther: {
+    backgroundColor: '#FFF', borderBottomLeftRadius: 4,
+    borderWidth: 1, borderColor: '#E2E8F0',
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
+  },
+  messageText: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  messageTextMe: { color: '#FFF' },
+  messageTextOther: { color: '#0F172A' },
+  bubbleFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 4 },
+  timeText: { fontSize: 9, fontWeight: '600' },
+  timeTextMe: { color: 'rgba(255,255,255,0.6)' },
+  timeTextOther: { color: '#94A3B8' },
+  seenStatus: { fontSize: 9, color: 'rgba(255,255,255,0.6)', fontWeight: '700' },
+  inputArea: {
+    flexDirection: 'row', padding: 16,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
+    backgroundColor: '#FFF', alignItems: 'center', gap: 10,
+    borderTopWidth: 1, borderTopColor: '#F1F5F9',
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 12, elevation: 4,
+  },
+  inputContainerRow: {
+    flex: 1, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#F8FAFC', borderRadius: 22,
+    paddingHorizontal: 12, minHeight: 48,
+    borderWidth: 1.5, borderColor: '#E2E8F0',
+  },
+  iconBtn: { padding: 6 },
+  chatTextInput: { flex: 1, backgroundColor: 'transparent', fontSize: 14, color: '#0F172A', maxHeight: 100, outlineStyle: 'none' },
+  sendBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  sendBtnActive: {
+    backgroundColor: '#2563EB',
+    shadowColor: '#2563EB', shadowOpacity: 0.3, shadowRadius: 10, elevation: 4,
+  },
+  sendBtnInactive: { backgroundColor: '#F1F5F9' },
+});

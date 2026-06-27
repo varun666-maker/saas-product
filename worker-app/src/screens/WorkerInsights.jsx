@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { MOCK_INSIGHTS } from '../data/mockData';
+import styles from './WorkerInsights.styles';
 
 
 
@@ -36,7 +37,7 @@ function InsightCard({ insight }) {
       
       <TouchableOpacity style={styles.cardActionBtn}>
         <Text style={styles.cardActionText}>Take Action</Text>
-        <ChevronRight size={14} color="#1D4ED8" />
+        <ChevronRight size={14} color="#2563EB" />
       </TouchableOpacity>
     </Surface>
   );
@@ -94,7 +95,7 @@ export default function WorkerInsights() {
               style={styles.toolCard}
               onPress={() => navigation.navigate('PartnerStores')}
             >
-              <View style={[styles.toolIconBox, { backgroundColor: '#EFF6FF' }]}><Store size={22} color="#1D4ED8" /></View>
+              <View style={[styles.toolIconBox, { backgroundColor: '#EFF6FF' }]}><Store size={22} color="#2563EB" /></View>
               <Text style={styles.toolLabel}>Partner Stores</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.toolCard}>
@@ -113,190 +114,3 @@ export default function WorkerInsights() {
     </Layout>
   );
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 20,
-    gap: 24,
-    paddingBottom: 100,
-  },
-  growthHero: {
-    backgroundColor: '#1E1B4B',
-    borderRadius: 32,
-    padding: 24,
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#1E1B4B',
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  heroGlow: {
-    position: 'absolute',
-    top: -50,
-    right: -50,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
-  },
-  heroHeader: {
-    gap: 12,
-    marginBottom: 24,
-  },
-  aiBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFF',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    alignSelf: 'flex-start',
-  },
-  aiBadgeText: {
-    fontSize: 9,
-    fontWeight: '900',
-    color: '#7C3AED',
-  },
-  heroTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-  heroMetrics: {
-    flexDirection: 'row',
-    gap: 32,
-    marginBottom: 24,
-  },
-  heroMetricItem: {
-    gap: 4,
-  },
-  heroMetricVal: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-  heroMetricLabel: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.6)',
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  trustBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    paddingTop: 16,
-  },
-  trustBannerText: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: '600',
-  },
-  sectionHeader: {
-    gap: 4,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  list: {
-    gap: 16,
-  },
-  premiumInsightCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  insightHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  typeBadgeText: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  insightTime: {
-    fontSize: 10,
-    color: '#94A3B8',
-    fontWeight: '600',
-  },
-  premiumInsightTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1E293B',
-    marginBottom: 6,
-  },
-  premiumInsightDesc: {
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  cardInfoDivider: {
-    marginVertical: 16,
-    backgroundColor: '#F1F5F9',
-  },
-  cardActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  cardActionText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1D4ED8',
-  },
-  toolsSection: {
-    gap: 16,
-  },
-  toolsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  toolCard: {
-    flex: 1,
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    padding: 16,
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  toolIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toolLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#475569',
-    textAlign: 'center',
-  },
-});

@@ -1,29 +1,68 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Text, Surface, Divider } from 'react-native-paper';
-import { Banknote, QrCode, Lock, CheckCircle2, ChevronRight, Info } from 'lucide-react-native';
+import { Text, Surface, Divider, ActivityIndicator } from 'react-native-paper';
+import { Banknote, QrCode, Lock, CheckCircle2, ChevronRight, Info, ShieldCheck } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
-
-const METHODS = [
-  { id: 'upi', label: 'UPI Payment', Icon: QrCode, desc: 'Google Pay, PhonePe, Paytm', color: '#1D4ED8' },
-  { id: 'cash', label: 'Cash on Delivery', Icon: Banknote, desc: 'Pay after service is done', color: '#059669' },
-];
+import { getSocket } from '../services/socket';
 
 export default function ConfirmPayment({ route }) {
   const navigation = useNavigation();
 
   const job = route?.params?.job || { worker: { name: 'Ramesh Singh' }, category: 'Electrical Repair' };
+
+  // charges are passed from JobTracking when the worker's bill_ready event arrives
+  const rawCharges = route?.params?.charges;
+  const platformFee = rawCharges?.platform ?? 25;
   const charges = {
-    service: 450,
-    visit: 100,
-    parts: 200,
-    platform: 25,
-    total: 775
+    service: rawCharges?.service ?? job?.serviceCharge ?? 0,
+    visit: rawCharges?.visit ?? job?.visitCharge ?? 0,
+    parts: rawCharges?.parts ?? job?.partsAmount ?? 0,
+    platform: platformFee,
+    total: rawCharges?.total ?? job?.price ?? ((rawCharges?.service ?? job?.serviceCharge ?? 0) + (rawCharges?.visit ?? job?.visitCharge ?? 0) + (rawCharges?.parts ?? job?.partsAmount ?? 0) + 25),
+    paymentMethod: rawCharges?.paymentMethod ?? job?.paymentMethod ?? 'UPI',
   };
 
-  const [selectedMethod, setSelectedMethod] = useState('upi');
+  // Adjust service charge on reload if breakdown is missing
+  if (charges.service === 0 && charges.visit === 0 && charges.parts === 0 && charges.total > platformFee) {
+    charges.service = charges.total - platformFee;
+  }
+
+  useEffect(() => {
+    const socket = getSocket();
+    
+    if (job?.id) {
+      socket.emit('join_job_room', { jobId: job.id });
+      console.log('[ConfirmPayment] Joined job room:', job.id);
+    }
+
+    const handlePaymentReceived = (data) => {
+      const receivedJobId = data?.jobId;
+      if (receivedJobId && receivedJobId !== job.id) return;
+      console.log('[ConfirmPayment] Payment received event received! Navigating to Success...');
+      navigation.navigate('Success', { job, amount: charges.total, isFreshPayment: true });
+    };
+
+    const handleJobStatusUpdate = (data) => {
+      if (data.jobId === job.id && data.status === 'CLOSED') {
+        console.log('[ConfirmPayment] Job status CLOSED received! Navigating to Success...');
+        navigation.navigate('Success', { job, amount: charges.total, isFreshPayment: true });
+      }
+    };
+
+    socket.on('payment_received', handlePaymentReceived);
+    socket.on('job_status_update', handleJobStatusUpdate);
+
+    return () => {
+      if (job?.id) {
+        socket.emit('leave_job_room', { jobId: job.id });
+      }
+      socket.off('payment_received', handlePaymentReceived);
+      socket.off('job_status_update', handleJobStatusUpdate);
+    };
+  }, [job?.id]);
+
 
   return (
     <Layout>
@@ -38,7 +77,7 @@ export default function ConfirmPayment({ route }) {
             </View>
             <View>
               <Text style={styles.workerNameText}>{job.worker?.name}</Text>
-              <Text style={styles.jobCategoryText}>{job.category}</Text>
+              <Text style={styles.jobCategoryText}>{job.category || job.categoryName}</Text>
             </View>
           </View>
           <View style={styles.statusChip}>
@@ -82,53 +121,17 @@ export default function ConfirmPayment({ route }) {
           </View>
         </Surface>
 
-        {/* Payment Methods Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Select Payment Method</Text>
-          <Text style={styles.sectionSubtitle}>100% safe & secure payments</Text>
-        </View>
+        {/* Waiting for Worker Confirmation */}
+        <Surface style={styles.waitingConfirmationCard} elevation={3}>
+          <ActivityIndicator size="small" color="#2563EB" style={{ marginBottom: 12 }} />
+          <Text style={styles.waitingTitle}>Awaiting Professional's Confirmation</Text>
+          <Text style={styles.waitingText}>
+            Please pay ₹{charges.total} directly to the professional via {charges.paymentMethod}. Once they confirm receipt on their device, this screen will update automatically.
+          </Text>
+        </Surface>
 
-        <View style={styles.methodsList}>
-          {METHODS.map(({ id, label, Icon, desc, color }) => {
-            const isSelected = selectedMethod === id;
-            return (
-              <TouchableOpacity
-                key={id}
-                style={[styles.methodCard, isSelected && styles.methodCardActive]}
-                onPress={() => setSelectedMethod(id)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.methodIconBox, { backgroundColor: isSelected ? color + '15' : '#F9FAFB' }]}>
-                  <Icon size={22} color={isSelected ? color : '#6B7280'} />
-                </View>
-                <View style={styles.methodInfo}>
-                  <Text style={[styles.methodLabel, isSelected && { color: color }]}>{label}</Text>
-                  <Text style={styles.methodDesc}>{desc}</Text>
-                </View>
-                <View style={[styles.radioOuter, isSelected && { borderColor: color }]}>
-                  {isSelected && <View style={[styles.radioInner, { backgroundColor: color }]} />}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Action Buttons */}
+        {/* Action Container */}
         <View style={styles.actionContainer}>
-          <TouchableOpacity
-            style={styles.mainPayBtn}
-            onPress={() => navigation.navigate('Success', { job, amount: charges.total, isFreshPayment: true })}
-          >
-            <View style={styles.payBtnLeft}>
-              <Text style={styles.payAmountText}>₹{charges.total}</Text>
-              <Text style={styles.payLabelText}>Total Payable</Text>
-            </View>
-            <View style={styles.payBtnRight}>
-              <Text style={styles.payActionText}>Confirm Payment</Text>
-              <ChevronRight size={20} color="#FFF" />
-            </View>
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={styles.disputeLink}
             onPress={() => navigation.navigate('Dispute')}
@@ -403,5 +406,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#374151',
     letterSpacing: 0.5,
+  },
+  waitingConfirmationCard: {
+    padding: 24,
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    marginBottom: 24,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+  },
+  waitingTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  waitingText: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 18,
+    textAlign: 'center',
+    fontWeight: '500',
   },
 });

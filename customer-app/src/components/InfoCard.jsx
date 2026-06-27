@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text, Surface } from 'react-native-paper';
 
-export default function InfoCard({ title, items, icon: Icon, color = '#1D4ED8' }) {
+export default function InfoCard({ title, items, icon: Icon, color = '#2563EB' }) {
   return (
     <Surface style={styles.card} elevation={1}>
       <View style={styles.header}>

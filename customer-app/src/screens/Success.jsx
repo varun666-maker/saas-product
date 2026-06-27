@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, Dimensions, Animated, Platform, KeyboardAvoidingView } from 'react-native';
-import { Text, TextInput, Surface, Divider } from 'react-native-paper';
+import { Text, TextInput, Surface, Divider, ActivityIndicator } from 'react-native-paper';
 import { CheckCircle2, User, Camera, Star, ArrowLeft, Image as ImageIcon, Sparkles, MessageSquare, ShieldCheck, ChevronRight, Share2, Heart, Award } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import StarRating from '../components/StarRating';
-import { MOCK_JOBS } from '../data/mockData';
+import api from '../services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -21,6 +21,9 @@ export default function Success({ route }) {
   const [photoAdded, setPhotoAdded] = useState(false);
   const [showPaymentHeader, setShowPaymentHeader] = useState(!!route?.params?.isFreshPayment);
 
+  const [completedJobs, setCompletedJobs] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+
   React.useEffect(() => {
     if (showPaymentHeader) {
       const timer = setTimeout(() => {
@@ -30,7 +33,29 @@ export default function Success({ route }) {
     }
   }, [showPaymentHeader]);
 
-  const completedJobs = MOCK_JOBS.filter(j => j.status === 'completed' && j.worker);
+  useEffect(() => {
+    if (!selectedJob) {
+      const fetchHistory = async () => {
+        try {
+          setIsLoading(true);
+          const response = await api.get('/jobs/customer/history');
+          const data = response.data || response;
+          const success = response.success || response.data?.success;
+          if (success) {
+            const filtered = (data.history || []).filter(j => 
+              (j.status === 'COMPLETED' || j.status === 'CLOSED') && j.worker
+            );
+            setCompletedJobs(filtered);
+          }
+        } catch (error) {
+          console.error('[Success] Error fetching completed jobs:', error);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      fetchHistory();
+    }
+  }, [selectedJob]);
 
   const handlePickImage = async () => {
     let result = await ImagePicker.launchImageLibraryAsync({
@@ -44,14 +69,29 @@ export default function Success({ route }) {
     }
   };
 
-  const handleSubmit = () => {
-    setSubmitted(true);
-    setTimeout(() => {
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainTabs' }],
+  const handleSubmit = async () => {
+    if (!selectedJob || rating === 0) return;
+    try {
+      setSubmitted(true);
+      await api.post(`/jobs/${selectedJob.id}/feedback`, {
+        rating,
+        comment
       });
-    }, 2500);
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'MainTabs' }],
+        });
+      }, 2500);
+    } catch (err) {
+      console.error('[Success] Error submitting feedback:', err);
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'MainTabs' }],
+        });
+      }, 2500);
+    }
   };
 
   if (submitted) {
@@ -113,37 +153,48 @@ export default function Success({ route }) {
           {showPaymentHeader && <SuccessHeader />}
 
           {!selectedJob ? (
-            <View style={styles.rateListingSection}>
-              <View style={styles.listingHeaderLuxury}>
-                <Text style={styles.listingTitleLuxury}>Experience History</Text>
-                <Text style={styles.listingSubLuxury}>Select a professional to share your thoughts</Text>
+            isLoading ? (
+              <View style={{ padding: 40, alignItems: 'center' }}>
+                <ActivityIndicator size="large" color="#1D4ED8" />
               </View>
-              <View style={styles.rateGridLuxury}>
-                {completedJobs.map(job => (
-                  <TouchableOpacity
-                    key={job.id}
-                    style={styles.rateItemCardLuxury}
-                    onPress={() => setSelectedJob(job)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={styles.rateItemAvatarLuxury}>
-                      <Text style={styles.rateItemInitialLuxury}>{job.worker?.name?.charAt(0)}</Text>
-                      <View style={styles.rateItemLevelBadge}><Star size={8} color="#FFF" fill="#FFF" /></View>
-                    </View>
-                    <View style={styles.rateItemInfoLuxury}>
-                      <Text style={styles.rateItemNameLuxury}>{job.worker?.name}</Text>
-                      <Text style={styles.rateItemMetaLuxury}>{job.category} • {job.date}</Text>
-                    </View>
-                    <View style={styles.rateActionIconCircle}>
-                      <ChevronRight size={16} color="#64748B" />
-                    </View>
-                  </TouchableOpacity>
-                ))}
+            ) : completedJobs.length === 0 ? (
+              <View style={{ padding: 40, alignItems: 'center' }}>
+                <Text style={{ color: '#6B7280', fontSize: 14, fontWeight: '600' }}>No completed services to review.</Text>
               </View>
-            </View>
+            ) : (
+              <View style={styles.rateListingSection}>
+                <View style={styles.listingHeaderLuxury}>
+                  <Text style={styles.listingTitleLuxury}>Experience History</Text>
+                  <Text style={styles.listingSubLuxury}>Select a professional to share your thoughts</Text>
+                </View>
+                <View style={styles.rateGridLuxury}>
+                  {completedJobs.map(job => (
+                    <TouchableOpacity
+                      key={job.id}
+                      style={styles.rateItemCardLuxury}
+                      onPress={() => setSelectedJob(job)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.rateItemAvatarLuxury}>
+                        <Text style={styles.rateItemInitialLuxury}>{job.worker?.name?.charAt(0)}</Text>
+                        <View style={styles.rateItemLevelBadge}><Star size={8} color="#FFF" fill="#FFF" /></View>
+                      </View>
+                      <View style={styles.rateItemInfoLuxury}>
+                        <Text style={styles.rateItemNameLuxury}>{job.worker?.name}</Text>
+                        <Text style={styles.rateItemMetaLuxury}>
+                          {job.categoryName || job.category} • {job.createdAt ? new Date(job.createdAt).toLocaleDateString() : job.date}
+                        </Text>
+                      </View>
+                      <View style={styles.rateActionIconCircle}>
+                        <ChevronRight size={16} color="#64748B" />
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )
           ) : (
             <Surface style={styles.luxuryReviewForm} elevation={4}>
-              {/* Context Hero */}
               <View style={styles.reviewContextHero}>
                 <View style={styles.workerHeroAvatar}>
                   <Text style={styles.workerHeroInitial}>{selectedJob.worker?.name?.charAt(0)}</Text>

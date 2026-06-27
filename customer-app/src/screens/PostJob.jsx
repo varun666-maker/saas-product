@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, Image, Animated, Dimensions, KeyboardAvoidingView, Platform } from 'react-native';
-import { Text, TextInput, Switch, Button, Surface, Modal, Portal, Divider, ActivityIndicator } from 'react-native-paper';
-import { Upload, AlertTriangle, Clock, IndianRupee, Lightbulb, ArrowRight, X, CheckCircle2, Braille, Sparkles, Cpu, ShieldCheck, MapPin, Map, Zap, Timer, ChevronRight, Info } from 'lucide-react-native';
+import { Text, Switch, Button, Surface, Modal, Portal, Divider, ActivityIndicator } from 'react-native-paper';
+import { TextInput } from 'react-native';
+import { Upload, AlertTriangle, Clock, IndianRupee, Lightbulb, ArrowRight, X, CheckCircle2, Sparkles, Cpu, ShieldCheck, MapPin, Timer, ChevronRight, Info, Navigation, User } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
+import * as Location from 'expo-location';
+import { useSelector } from 'react-redux';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import { SERVICE_CATEGORIES, PRICE_GUIDANCE } from '../data/mockData';
+import styles from './PostJob.styles';
+import api from '../services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -18,8 +23,73 @@ export default function PostJob({ route }) {
   const [urgency, setUrgency] = useState(false);
   const [preferredTime, setPreferredTime] = useState('ASAP');
   const [isEstimating, setIsEstimating] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
   const [showEstimation, setShowEstimation] = useState(false);
-  const [photoAdded, setPhotoAdded] = useState(false);
+  const [mediaList, setMediaList] = useState([]);
+
+  const user = useSelector(state => state.user?.user || {});
+  const [address, setAddress] = useState(user?.location || 'Apt 4B, Skyview Towers, Mumbai');
+  const [showLocationModal, setShowLocationModal] = useState(false);
+  const [tempAddress, setTempAddress] = useState(address);
+  const [isDetecting, setIsDetecting] = useState(false);
+
+  const handleOpenLocationModal = () => {
+    setTempAddress(address);
+    setShowLocationModal(true);
+  };
+
+  const handleAutoDetectLocation = async () => {
+    try {
+      setIsDetecting(true);
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Permission to access location was denied');
+        setIsDetecting(false);
+        return;
+      }
+      let loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      let reverseGeocode = await Location.reverseGeocodeAsync({
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude,
+      });
+      let finalAddress = '';
+      if (reverseGeocode && reverseGeocode.length > 0) {
+        const addr = reverseGeocode[0];
+        finalAddress = [
+          addr.name, addr.streetNumber, addr.street,
+          addr.subregion, addr.district, addr.city,
+          addr.region, addr.postalCode, addr.country,
+        ].filter(Boolean).join(', ');
+      }
+      if (!finalAddress || finalAddress.split(',').length < 3) {
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${loc.coords.latitude}&lon=${loc.coords.longitude}&addressdetails=1`
+          );
+          const data = await response.json();
+          if (data && data.display_name) finalAddress = data.display_name;
+        } catch (e) {}
+      }
+      setTempAddress(finalAddress || `Lat: ${loc.coords.latitude.toFixed(6)}, Lon: ${loc.coords.longitude.toFixed(6)}`);
+    } catch (error) {
+      alert('Could not detect location. Please enter manually.');
+    } finally {
+      setIsDetecting(false);
+    }
+  };
+
+  const handleUseProfileAddress = () => {
+    if (user?.location) {
+      setTempAddress(user.location);
+    } else {
+      alert('No profile location found. Setup your location in Profile.');
+    }
+  };
+
+  const handleConfirmLocation = () => {
+    setAddress(tempAddress);
+    setShowLocationModal(false);
+  };
 
   React.useEffect(() => {
     if (categoryIdFromRoute) {
@@ -36,13 +106,62 @@ export default function PostJob({ route }) {
     }, 2500);
   };
 
+  const handlePostJob = async () => {
+    if (!category || !description) return;
+    setIsPosting(true);
+    try {
+      const payload = {
+        categoryId: category,
+        categoryName: selectedCategory?.name || 'General',
+        description,
+        price: 750,
+        address: address,
+        urgency,
+        preferredTime,
+        media: mediaList.map(m => m.uri),
+        lat: 19.0760,
+        lng: 72.8777
+      };
+      
+      const response = await api.post('/jobs', payload);
+      const data = response.data || response;
+      const success = response.success || response.data?.success;
+      if (success && data.job) {
+        setShowEstimation(false);
+        navigation.navigate('WorkerMatching', { jobId: data.job.id, categoryName: selectedCategory?.name });
+      } else {
+        alert(data.message || 'Failed to post job request');
+      }
+    } catch (error) {
+      console.error('Error posting job:', error);
+      alert(error.response?.data?.message || 'Error posting job request to server.');
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const handleRemoveMedia = (index) => {
+    setMediaList(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      alert('Permission to access library is required.');
+      return;
+    }
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
-      allowsEditing: true,
-      quality: 1,
+      allowsMultipleSelection: true,
+      quality: 0.8,
     });
-    if (!result.canceled) setPhotoAdded(true);
+    if (!result.canceled && result.assets) {
+      const selected = result.assets.map(asset => ({
+        uri: asset.uri,
+        type: asset.type || (asset.uri.endsWith('.mp4') || asset.uri.endsWith('.mov') ? 'video' : 'image')
+      }));
+      setMediaList(prev => [...prev, ...selected].slice(0, 5));
+    }
   };
 
   const selectedCategory = SERVICE_CATEGORIES.find(c => c.id === category);
@@ -51,7 +170,7 @@ export default function PostJob({ route }) {
     <Layout>
       <Header title="Request Care" showBack />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
           {/* Step Indicator */}
           <View style={styles.stepGroup}>
@@ -87,7 +206,6 @@ export default function PostJob({ route }) {
             </View>
 
             <TextInput
-              mode="flat"
               value={description}
               onChangeText={setDescription}
               placeholder="Describe the issue in detail..."
@@ -95,33 +213,37 @@ export default function PostJob({ route }) {
               multiline
               numberOfLines={4}
               style={styles.textAreaLuxury}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-              cursorColor="#111827"
             />
 
-            <TouchableOpacity style={[styles.mediaUploadBox, photoAdded && styles.mediaUploadActive]} onPress={handlePickImage} activeOpacity={0.7}>
-              {photoAdded ? (
-                <View style={styles.uploadRow}>
-                  <CheckCircle2 size={20} color="#059669" />
-                  <Text style={styles.uploadTextActive}>Visual evidence attached</Text>
-                  <X size={16} color="#64748B" style={{ marginLeft: 'auto' }} />
-                </View>
-              ) : (
-                <View style={styles.uploadRow}>
-                  <Upload size={20} color="#64748B" />
-                  <Text style={styles.uploadText}>Add photos or videos of the issue</Text>
-                  <Plus size={16} color="#1D4ED8" style={{ marginLeft: 'auto' }} />
-                </View>
-              )}
-            </TouchableOpacity>
+            <View style={styles.mediaContainer}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mediaHorizontalScroll}>
+                {mediaList.map((item, index) => (
+                  <View key={index} style={styles.mediaThumbnailBox}>
+                    <Image source={{ uri: item.uri }} style={styles.mediaThumbnailImage} />
+                    <TouchableOpacity style={styles.mediaDeleteBtn} onPress={() => handleRemoveMedia(index)}>
+                      <X size={10} color="#FFF" />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                {mediaList.length < 5 && (
+                  <TouchableOpacity style={styles.mediaAddBtn} onPress={handlePickImage}>
+                    <Upload size={18} color="#64748B" />
+                    <Text style={styles.mediaAddText}>Add Media</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            </View>
           </Surface>
 
           {/* Urgency & Time Section - Premium Bento Style */}
           <View style={styles.bentoSection}>
             <TouchableOpacity
               style={[styles.urgencyBento, urgency && styles.urgencyBentoActive]}
-              onPress={() => setUrgency(!urgency)}
+              onPress={() => {
+                const nextUrgency = !urgency;
+                setUrgency(nextUrgency);
+                setPreferredTime(nextUrgency ? 'Urgent' : 'ASAP');
+              }}
               activeOpacity={0.8}
             >
               <View style={[styles.urgencyIconCircle, urgency && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
@@ -139,11 +261,14 @@ export default function PostJob({ route }) {
                 <Text style={styles.timeBentoTitle}>SCHEDULE</Text>
               </View>
               <View style={styles.timeOptionsContainer}>
-                {['ASAP', 'Today', 'Tomorrow'].map(t => (
+                {['Urgent', 'ASAP', 'Today', 'Tomorrow'].map(t => (
                   <TouchableOpacity
                     key={t}
                     style={[styles.timeBentoChip, preferredTime === t && styles.timeBentoChipActive]}
-                    onPress={() => setPreferredTime(t)}
+                    onPress={() => {
+                      setPreferredTime(t);
+                      setUrgency(t === 'Urgent');
+                    }}
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.timeBentoText, preferredTime === t && styles.timeBentoTextActive]}>{t}</Text>
@@ -154,11 +279,11 @@ export default function PostJob({ route }) {
           </View>
 
           {/* Location Selection */}
-          <TouchableOpacity style={styles.luxuryLocationCard} activeOpacity={0.8}>
-            <View style={styles.locIconLuxury}><MapPin size={22} color="#1D4ED8" /></View>
+          <TouchableOpacity style={styles.luxuryLocationCard} onPress={handleOpenLocationModal} activeOpacity={0.8}>
+            <View style={styles.locIconLuxury}><MapPin size={22} color="#2563EB" /></View>
             <View style={styles.locInfoLuxury}>
               <Text style={styles.locTitleLuxury}>Deliver To</Text>
-              <Text style={styles.locSubLuxury} numberOfLines={1}>Apt 4B, Skyview Towers, Mumbai</Text>
+              <Text style={styles.locSubLuxury} numberOfLines={1}>{address}</Text>
             </View>
             <ChevronRight size={18} color="#CBD5E1" />
           </TouchableOpacity>
@@ -182,7 +307,7 @@ export default function PostJob({ route }) {
                 <>
                   <Text style={styles.premiumFindBtnText}>Find Professionals</Text>
                   <View style={styles.arrowIconCircle}>
-                    <ArrowRight size={18} color="#111827" />
+                    <ArrowRight size={18} color="#0F172A" />
                   </View>
                 </>
               )}
@@ -217,8 +342,8 @@ export default function PostJob({ route }) {
                 </View>
                 <View style={styles.spectrumSeparator} />
                 <View style={[styles.spectrumItem, styles.spectrumItemActive]}>
-                  <Text style={[styles.spectrumLabel, { color: '#111827' }]}>MEDIUM</Text>
-                  <Text style={[styles.spectrumPrice, { color: '#111827' }]}>₹600-900</Text>
+                  <Text style={[styles.spectrumLabel, { color: '#0F172A' }]}>MEDIUM</Text>
+                  <Text style={[styles.spectrumPrice, { color: '#0F172A' }]}>₹600-900</Text>
                 </View>
                 <View style={styles.spectrumSeparator} />
                 <View style={styles.spectrumItem}>
@@ -255,18 +380,83 @@ export default function PostJob({ route }) {
               </View>
 
               <View style={styles.modalActionsLuxury}>
-                <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setShowEstimation(false)}>
+                <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setShowEstimation(false)} disabled={isPosting}>
                   <Text style={styles.modalSecondaryText}>Adjust</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.modalPrimaryBtn} onPress={() => { setShowEstimation(false); navigation.navigate('WorkerMatching'); }}>
-                  <Text style={styles.modalPrimaryText}>Match Now</Text>
-                  <ArrowRight size={18} color="#FFF" />
+                <TouchableOpacity style={styles.modalPrimaryBtn} onPress={handlePostJob} disabled={isPosting}>
+                  {isPosting ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <>
+                      <Text style={styles.modalPrimaryText}>Match Now</Text>
+                      <ArrowRight size={18} color="#FFF" />
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             </Surface>
           </ScrollView>
         </View>
       )}
+      {/* Location Modal */}
+      <Portal>
+        <Modal
+          visible={showLocationModal}
+          onDismiss={() => setShowLocationModal(false)}
+          contentContainerStyle={styles.locationModalContainer}
+        >
+          <View style={styles.locationModalCard}>
+            <Text style={styles.locationModalTitle}>Delivery Location</Text>
+            <Text style={styles.locationModalSub}>Choose where the professional should deliver services</Text>
+            
+            <TextInput
+              value={tempAddress}
+              onChangeText={setTempAddress}
+              placeholder="Enter address manually..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              numberOfLines={3}
+              style={styles.locModalInput}
+            />
+
+            <View style={styles.locActionButtonsRow}>
+              <TouchableOpacity
+                style={[styles.locActionBtn, isDetecting && styles.locActionBtnActive]}
+                onPress={handleAutoDetectLocation}
+                disabled={isDetecting}
+                activeOpacity={0.7}
+              >
+                <Navigation size={14} color={isDetecting ? '#2563EB' : '#475569'} />
+                <Text style={[styles.locActionBtnText, isDetecting && styles.locActionBtnTextActive]}>
+                  {isDetecting ? 'Detecting...' : 'GPS Detect'}
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={styles.locActionBtn}
+                onPress={handleUseProfileAddress}
+                activeOpacity={0.7}
+              >
+                <User size={14} color="#475569" />
+                <Text style={styles.locActionBtnText}>Use Profile</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.locationModalButtons}>
+              <TouchableOpacity style={styles.locModalBackBtn} onPress={() => setShowLocationModal(false)}>
+                <Text style={styles.locModalBackBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.locModalConfirmBtn}
+                onPress={handleConfirmLocation}
+                disabled={!tempAddress}
+              >
+                <Text style={styles.locModalConfirmBtnText}>Confirm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      </Portal>
 
     </Layout>
   );
@@ -279,476 +469,10 @@ const Plus = ({ size, color, style }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 24,
-    gap: 32,
-    paddingBottom: 120,
-  },
-  stepGroup: {
-    gap: 8,
-  },
-  stepTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#111827',
-    letterSpacing: -1,
-  },
-  stepSub: {
-    fontSize: 15,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  section: {
-    gap: 16,
-  },
-  labelLuxury: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#94A3B8',
-    letterSpacing: 1.5,
-  },
-  categoryScroll: {
-    gap: 10,
-  },
-  categoryChipLuxury: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: '#FFF',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  categoryChipActive: {
-    backgroundColor: '#111827',
-    borderColor: '#111827',
-    shadowColor: '#111827',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  categoryTextLuxury: {
-    fontSize: 13,
-    color: '#475569',
-    fontWeight: '700',
-  },
-  categoryTextActive: {
-    color: '#FFF',
-  },
-  luxuryInputCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 20,
-    gap: 16,
-    borderWidth: 1,
-    borderColor: '#F8FAFC',
-  },
-  inputHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  aiHelperBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F5F3FF',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  aiHelperText: {
-    fontSize: 8,
-    fontWeight: '900',
-    color: '#7C3AED',
-    letterSpacing: 0.5,
-  },
-  textAreaLuxury: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    fontSize: 16,
-    fontWeight: '500',
-    minHeight: 100,
-    paddingTop: 12,
-  },
-  mediaUploadBox: {
-    backgroundColor: '#FFF',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#E2E8F0',
-    padding: 16,
-    borderRadius: 20,
-  },
-  mediaUploadActive: {
-    borderStyle: 'solid',
-    borderColor: '#10B981',
-    backgroundColor: '#ECFDF5',
-  },
-  uploadRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  uploadText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '700',
-  },
-  uploadTextActive: {
-    fontSize: 13,
-    color: '#059669',
-    fontWeight: '800',
-  },
-  bentoSection: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  urgencyBento: {
-    flex: 1,
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    gap: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  urgencyBentoActive: {
-    backgroundColor: '#EF4444',
-    borderColor: '#EF4444',
-  },
-  urgencyIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#FEF2F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  urgencyTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#1E293B',
-    textAlign: 'center',
-  },
-  urgencyDesc: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  timeBento: {
-    flex: 1.2,
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    gap: 16,
-  },
-  timeBentoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  timeBentoTitle: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#94A3B8',
-    letterSpacing: 1,
-  },
-  timeOptionsContainer: {
-    gap: 8,
-  },
-  timeBentoChip: {
-    paddingVertical: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  timeBentoChipActive: {
-    backgroundColor: '#111827',
-    borderColor: '#111827',
-  },
-  timeBentoText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#64748B',
-  },
-  timeBentoTextActive: {
-    color: '#FFF',
-  },
-  luxuryLocationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF',
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    gap: 16,
-  },
-  locIconLuxury: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  locInfoLuxury: {
-    flex: 1,
-  },
-  locTitleLuxury: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  locSubLuxury: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1E293B',
-    marginTop: 2,
-  },
-  actionContainer: {
-    gap: 16,
-  },
-  securitySeal: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  securityText: {
-    fontSize: 12,
-    color: '#059669',
-    fontWeight: '700',
-  },
-  premiumFindBtn: {
-    backgroundColor: '#111827',
-    height: 56,
-    borderRadius: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 15,
-    elevation: 6,
-  },
-  premiumBtnDisabled: {
-    backgroundColor: '#E2E8F0',
-    elevation: 0,
-    shadowOpacity: 0,
-  },
-  premiumFindBtnText: {
-    flex: 1,
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  arrowIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalScroll: {
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 40,
-    padding: 32,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  modalGlow: {
-    position: 'absolute',
-    top: -50,
-    right: -50,
-    width: 200,
-    height: 200,
-    backgroundColor: 'rgba(124, 58, 237, 0.05)',
-    borderRadius: 100,
-  },
-  aiBadgeLuxury: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#7C3AED',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginBottom: 24,
-  },
-  aiBadgeTextLuxury: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#FFF',
-    letterSpacing: 1,
-  },
-  modalHeaderTitleLuxury: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#1E293B',
-  },
-  modalHeaderSubtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    marginTop: 6,
-    fontWeight: '500',
-    marginBottom: 32,
-  },
-  estimationHero: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 32,
-    padding: 32,
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  estLabelLuxury: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#94A3B8',
-    letterSpacing: 1,
-  },
-  spectrumContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  spectrumItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  spectrumItemActive: {
-    backgroundColor: '#FFF',
-    paddingVertical: 10,
-    borderRadius: 14,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  spectrumLabel: {
-    fontSize: 8,
-    fontWeight: '900',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  spectrumPrice: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
-  },
-  spectrumSeparator: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 8,
-  },
-  estValueLuxury: {
-    fontSize: 42,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  accuracyTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FFF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-  },
-  accuracyText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#7C3AED',
-  },
-  detailListLuxury: {
-    gap: 20,
-    marginBottom: 40,
-  },
-  detailItemLuxury: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  detailIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailTextContent: {
-    gap: 2,
-  },
-  detailLabelLuxury: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#94A3B8',
-  },
-  detailValueLuxury: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  modalActionsLuxury: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  modalSecondaryBtn: {
-    flex: 1,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: '#FFF',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSecondaryText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#64748B',
-  },
-  modalPrimaryBtn: {
-    flex: 2,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: '#111827',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  modalPrimaryText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-});
+const Zap = ({ size, color, fill, style }) => (
+  <Svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
+    <Polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+  </Svg>
+);
+
+import Svg, { Polygon } from 'react-native-svg';

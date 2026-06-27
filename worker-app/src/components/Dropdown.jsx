@@ -50,7 +50,7 @@ export default function Dropdown({ label, options, selectedValue, onValueChange,
                   ]}>
                     {option.label}
                   </Text>
-                  {selectedValue === option.value && <Check size={18} color="#1D4ED8" />}
+                  {selectedValue === option.value && <Check size={18} color="#2563EB" />}
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     color: '#4B5563',
   },
   selectedOptionText: {
-    color: '#1D4ED8',
+    color: '#2563EB',
     fontWeight: '600',
   },
 });

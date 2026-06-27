@@ -1,9 +1,13 @@
 import React from 'react';
 import { View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import InAppNotificationBanner from '../components/InAppNotificationBanner';
+
+export const navigationRef = createNavigationContainerRef();
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, FileText, MessageCircle, ClipboardList, MapPin, User, Star } from 'lucide-react-native';
+import { DrawerProvider } from '../context/DrawerContext';
 
 import CustomerHome from '../screens/CustomerHome';
 import PostJob from '../screens/PostJob';
@@ -15,8 +19,11 @@ import ConfirmPayment from '../screens/ConfirmPayment';
 import Dispute from '../screens/Dispute';
 import Success from '../screens/Success';
 import Notifications from '../screens/Notifications';
-
 import Welcome from '../screens/Welcome';
+
+import CustomerLogin from '../screens/CustomerLogin';
+import CustomerOTP from '../screens/CustomerOTP';
+import CustomerProfile from '../screens/CustomerProfile';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -27,7 +34,6 @@ function HomeStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="CustomerHome" component={CustomerHome} />
-      <Stack.Screen name="Notifications" component={Notifications} />
       <Stack.Screen name="Chat" component={Chat} />
     </Stack.Navigator>
   );
@@ -38,7 +44,6 @@ function RequestStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="PostJob" component={PostJob} />
       <Stack.Screen name="WorkerMatching" component={WorkerMatching} />
-      <Stack.Screen name="Notifications" component={Notifications} />
     </Stack.Navigator>
   );
 }
@@ -51,7 +56,6 @@ function TrackingStack() {
       <Stack.Screen name="ConfirmPayment" component={ConfirmPayment} />
       <Stack.Screen name="Dispute" component={Dispute} />
       <Stack.Screen name="Success" component={Success} />
-      <Stack.Screen name="Notifications" component={Notifications} />
     </Stack.Navigator>
   );
 }
@@ -62,7 +66,6 @@ function HistoryStack() {
       <Stack.Screen name="CustomerHistory" component={CustomerHistory} />
       <Stack.Screen name="Success" component={Success} />
       <Stack.Screen name="Chat" component={Chat} />
-      <Stack.Screen name="Notifications" component={Notifications} />
     </Stack.Navigator>
   );
 }
@@ -72,7 +75,7 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#1D4ED8',
+        tabBarActiveTintColor: '#2563EB',
         tabBarInactiveTintColor: '#9CA3AF',
         tabBarStyle: {
           borderTopWidth: 1,
@@ -118,11 +121,18 @@ function MainTabs() {
 
 export default function AppNavigator() {
   return (
-    <NavigationContainer>
-      <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Welcome" component={Welcome} />
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <DrawerProvider>
+      <NavigationContainer ref={navigationRef}>
+        <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Welcome" component={Welcome} />
+          <Stack.Screen name="CustomerLogin" component={CustomerLogin} />
+          <Stack.Screen name="CustomerOTP" component={CustomerOTP} />
+          <Stack.Screen name="CustomerProfile" component={CustomerProfile} />
+          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Screen name="Notifications" component={Notifications} />
+        </Stack.Navigator>
+      </NavigationContainer>
+      <InAppNotificationBanner />
+    </DrawerProvider>
   );
 }

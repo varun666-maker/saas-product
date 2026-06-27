@@ -1,0 +1,8 @@
+-- AlterEnum
+ALTER TYPE "JobStatus" ADD VALUE 'PENDING_BILLING';
+
+-- AlterTable
+ALTER TABLE "Job" ADD COLUMN     "partsAmount" DOUBLE PRECISION,
+ADD COLUMN     "platformFee" DOUBLE PRECISION,
+ADD COLUMN     "serviceCharge" DOUBLE PRECISION,
+ADD COLUMN     "visitCharge" DOUBLE PRECISION;

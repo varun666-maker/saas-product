@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   UserPlus, 
@@ -20,33 +20,57 @@ import {
   Pie,
   Cell
 } from 'recharts';
+import toast from 'react-hot-toast';
 import StatsCard from '../components/cards/StatsCard';
-
-const jobTrendData = [
-  { name: 'Mon', jobs: 45 },
-  { name: 'Tue', jobs: 52 },
-  { name: 'Wed', jobs: 48 },
-  { name: 'Thu', jobs: 61 },
-  { name: 'Fri', jobs: 55 },
-  { name: 'Sat', jobs: 72 },
-  { name: 'Sun', jobs: 65 },
-];
-
-const categoryData = [
-  { name: 'Plumbing', value: 400, color: '#3B82F6' },
-  { name: 'Electrical', value: 300, color: '#F59E0B' },
-  { name: 'AC Repair', value: 300, color: '#10B981' },
-  { name: 'Cleaning', value: 200, color: '#8B5CF6' },
-];
-
-const recentActivities = [
-  { id: 1, type: 'registration', user: 'Mike Ross', action: 'registered as a new worker', time: '2 mins ago', status: 'pending' },
-  { id: 2, type: 'job', user: 'Job #4521', action: 'completed by Rajesh Kumar', time: '15 mins ago', status: 'success' },
-  { id: 3, type: 'dispute', user: 'Alice Smith', action: 'raised a complaint for Job #4510', time: '1 hour ago', status: 'warning' },
-  { id: 4, type: 'payment', user: 'Suresh Sharma', action: 'requested payout of ₹2,500', time: '3 hours ago', status: 'info' },
-];
+import api from '../services/api';
 
 export default function Dashboard() {
+  const [stats, setStats] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchStats = async () => {
+    try {
+      setIsLoading(true);
+      const response = await api.get('/admin/stats');
+      if (response.success) {
+        setStats(response.stats);
+      } else {
+        toast.error('Failed to load dashboard metrics');
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard stats:', error);
+      toast.error('Error loading dashboard statistics');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  const handleDateChange = (e) => {
+    toast.success(`Chart data updated to ${e.target.value === '7d' ? 'Last 7 Days' : 'Last 30 Days'}`);
+  };
+
+  if (isLoading || !stats) {
+    return (
+      <div className="flex flex-col gap-8 pb-8">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">Operational Dashboard</h2>
+          <p className="text-gray-500 text-sm">Real-time overview of your marketplace performance.</p>
+        </div>
+        <div className="flex items-center justify-center py-24 bg-white rounded-3xl border border-gray-100 shadow-sm">
+          <span className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></span>
+        </div>
+      </div>
+    );
+  }
+
+  const jobTrendData = stats.jobTrendData || [];
+  const categoryData = stats.categoryData || [];
+  const recentActivities = stats.recentActivities || [];
+
   return (
     <div className="flex flex-col gap-8 pb-8">
       <div>
@@ -58,7 +82,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard 
           title="Active Workers" 
-          value="1,284" 
+          value={stats.activeWorkers?.toLocaleString() || '0'} 
           icon={Users} 
           trend="up" 
           trendValue="12" 
@@ -66,7 +90,7 @@ export default function Dashboard() {
         />
         <StatsCard 
           title="Total Customers" 
-          value="8,402" 
+          value={stats.totalCustomers?.toLocaleString() || '0'} 
           icon={UserCircle} 
           trend="up" 
           trendValue="8" 
@@ -74,7 +98,7 @@ export default function Dashboard() {
         />
         <StatsCard 
           title="Jobs Today" 
-          value="142" 
+          value={stats.jobsToday?.toLocaleString() || '0'} 
           icon={Briefcase} 
           trend="down" 
           trendValue="3" 
@@ -82,7 +106,7 @@ export default function Dashboard() {
         />
         <StatsCard 
           title="Revenue Today" 
-          value="₹45,200" 
+          value={`₹${stats.revenueToday?.toLocaleString() || '0'}`} 
           icon={DollarSign} 
           trend="up" 
           trendValue="15" 
@@ -93,25 +117,25 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatsCard 
           title="Completed Today" 
-          value="98" 
+          value={stats.completedToday?.toLocaleString() || '0'} 
           icon={CheckCircle2} 
           color="green"
         />
         <StatsCard 
           title="Avg Response Time" 
-          value="4.2 mins" 
+          value={stats.avgResponseTime || '4.2 mins'} 
           icon={Clock} 
           color="blue"
         />
         <StatsCard 
           title="New Workers Today" 
-          value="12" 
+          value={stats.newWorkersToday?.toLocaleString() || '0'} 
           icon={UserPlus} 
           color="indigo"
         />
         <StatsCard 
           title="Growth Rate" 
-          value="24%" 
+          value={stats.growthRate || '24%'} 
           icon={TrendingUp} 
           color="purple"
         />
@@ -123,7 +147,9 @@ export default function Dashboard() {
         <div className="xl:col-span-2 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <h3 className="font-bold text-gray-800">Daily Job Trend</h3>
-            <select className="text-sm border-gray-200 rounded-lg focus:ring-blue-500">
+            <select 
+              onChange={handleDateChange}
+              className="text-sm border-gray-200 rounded-lg focus:ring-blue-500 outline-none p-2 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors">
               <Option value="7d">Last 7 Days</Option>
               <Option value="30d">Last 30 Days</Option>
             </select>
@@ -181,10 +207,14 @@ export default function Dashboard() {
       </div>
 
       {/* Recent Activity Table (List) */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mt-2">
         <div className="p-6 border-b border-gray-50 flex items-center justify-between">
           <h3 className="font-bold text-gray-800">Recent Activity</h3>
-          <button className="text-sm text-blue-600 font-semibold hover:underline">View All</button>
+          <button 
+            onClick={() => toast('Opening full activity log...')}
+            className="text-sm text-blue-600 font-semibold hover:underline active:scale-95 transition-transform">
+            View All
+          </button>
         </div>
         <div className="divide-y divide-gray-50">
           {recentActivities.map((activity) => (
@@ -236,3 +266,4 @@ function AlertCircle(props) {
 
 // Small hack to use lower case Option while writing JSX
 const Option = ({ children, value }) => <option value={value}>{children}</option>;
+

@@ -1,192 +1,175 @@
-import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, Surface, Divider } from 'react-native-paper';
-import { Bell, ShieldCheck, Zap, Info, Clock, MessageCircle, Star, BadgeCheck, CheckCircle2, TrendingUp, DollarSign } from 'lucide-react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { Text } from 'react-native-paper';
+import {
+  CheckCircle2, Briefcase, Bell, MessageSquare, X,
+} from 'lucide-react-native';
+import { useSelector, useDispatch } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
+import { markAllRead, markAsRead, clearNotifications } from '../store/notificationSlice';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import styles from './Notifications.styles';
 
-const NOTIFICATIONS = [
-  {
-    id: 1,
-    title: 'New Job Offer',
-    body: 'Electrical Installation available in Bandra West for ₹450-₹1200.',
-    time: '5 mins ago',
-    type: 'success',
-    icon: Zap,
-    color: '#059669',
-    read: false,
-  },
-  {
-    id: 2,
-    title: 'Payment Received',
-    body: '₹775 has been credited to your SafeHome wallet for job #342.',
-    time: '2 hours ago',
-    type: 'info',
-    icon: DollarSign,
-    color: '#1D4ED8',
-    read: true,
-  },
-  {
-    id: 3,
-    title: 'Profile Boost',
-    body: 'You moved into Top 5% of professionals this week! Keep it up.',
-    time: '6 hours ago',
-    type: 'promo',
-    icon: TrendingUp,
-    color: '#F59E0B',
-    read: true,
-  },
-  {
-    id: 4,
-    title: 'New Message',
-    body: 'Priya Mehta: "Please let me know when you arrive at the gate"',
-    time: '1 day ago',
-    type: 'alert',
-    icon: MessageCircle,
+function timeAgo(dateString) {
+  try {
+    const now = new Date();
+    const past = new Date(dateString);
+    const diffMs = now - past;
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays}d ago`;
+  } catch (e) {
+    return 'Recently';
+  }
+}
+
+const getNotificationIcon = (type, title) => {
+  if (type === 'CHAT') {
+    return {
+      icon: MessageSquare,
+      color: '#2563EB',
+      bg: '#EFF6FF',
+    };
+  }
+  if (title?.toLowerCase().includes('confirm') || title?.toLowerCase().includes('paid') || title?.toLowerCase().includes('complete')) {
+    return {
+      icon: CheckCircle2,
+      color: '#059669',
+      bg: '#ECFDF5',
+    };
+  }
+  return {
+    icon: Briefcase,
     color: '#7C3AED',
-    read: true,
-  },
-];
+    bg: '#F5F3FF',
+  };
+};
+
+function NotificationItem({ item, onPress }) {
+  const { icon: Icon, color, bg } = getNotificationIcon(item.type, item.title);
+  return (
+    <TouchableOpacity
+      style={[styles.notiCard, !item.read && styles.notiCardUnread]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      {!item.read && <View style={styles.unreadBar} />}
+      <View style={[styles.iconContainer, { backgroundColor: bg }]}>
+        <Icon size={20} color={color} />
+      </View>
+      <View style={styles.notiInfo}>
+        <View style={styles.notiHeader}>
+          <Text style={[styles.notiTitle, !item.read && styles.notiTitleUnread]}>
+            {item.title}
+          </Text>
+          <Text style={styles.notiTime}>{timeAgo(item.createdAt)}</Text>
+        </View>
+        <Text style={styles.notiBody}>{item.body}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
 export default function Notifications() {
+  const dispatch = useDispatch();
+  const navigation = useNavigation();
+  const notifications = useSelector(state => state.notifications?.notifications || []);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+
+  useEffect(() => {
+    dispatch(markAllRead());
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
+      Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 10, useNativeDriver: true }),
+    ]).start();
+  }, [dispatch]);
+
+  const handleNotificationPress = (item) => {
+    dispatch(markAsRead(item.id));
+    
+    if (item.type === 'CHAT') {
+      navigation.navigate('Chat', {
+        jobId: item.jobId,
+        customerName: item.senderName || 'Customer',
+      });
+    } else if (item.type === 'STATUS_CHANGE') {
+      navigation.navigate('JobsTab', {
+        screen: 'ActiveJob',
+        params: { jobId: item.jobId }
+      });
+    } else if (item.type === 'NEW_JOB') {
+      navigation.navigate('JobsTab', {
+        screen: 'JobFeed'
+      });
+    }
+  };
+
+  const handleClearAll = () => {
+    dispatch(clearNotifications());
+  };
+
   return (
     <Layout>
-      <Header title="Your Notifications" showBack />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Operations Feed</Text>
-          <TouchableOpacity>
-            <Text style={styles.markReadText}>Mark all as read</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.notiList}>
-          {NOTIFICATIONS.map((item) => (
-            <Surface 
-              key={item.id} 
-              style={[styles.notiCard, !item.read && styles.notiCardUnread]} 
-              elevation={item.read ? 1 : 2}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: item.color + '15' }]}>
-                <item.icon size={22} color={item.color} />
+      <Header
+        title="Notifications"
+        showBack
+        rightAction={
+          notifications.length > 0 ? (
+            <TouchableOpacity onPress={() => dispatch(markAllRead())} style={styles.markReadBtn}>
+              <Text style={styles.markReadText}>Mark all read</Text>
+            </TouchableOpacity>
+          ) : null
+        }
+      />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          {notifications.length > 0 ? (
+            <View style={styles.groupBlock}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <Text style={styles.groupLabel}>Inbox</Text>
+                <TouchableOpacity onPress={handleClearAll}>
+                  <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700' }}>Clear all</Text>
+                </TouchableOpacity>
               </View>
-              <View style={styles.notiInfo}>
-                <View style={styles.notiHeader}>
-                  <Text style={styles.notiTitle}>{item.title}</Text>
-                  <Text style={styles.notiTime}>{item.time}</Text>
-                </View>
-                <Text style={styles.notiBody}>{item.body}</Text>
-                {!item.read && <View style={styles.unreadTag}><Text style={styles.unreadTagText}>NEW OFFER</Text></View>}
+              <View style={styles.groupList}>
+                {notifications.map(item => (
+                  <NotificationItem
+                    key={item.id}
+                    item={item}
+                    onPress={() => handleNotificationPress(item)}
+                  />
+                ))}
               </View>
-            </Surface>
-          ))}
-        </View>
+            </View>
+          ) : (
+            <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 100, paddingHorizontal: 40 }}>
+              <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+                <Bell size={36} color="#94A3B8" />
+              </View>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A', marginBottom: 8 }}>All Caught Up!</Text>
+              <Text style={{ fontSize: 14, color: '#64748B', textAlign: 'center', lineHeight: 20 }}>
+                You don't have any notifications right now. We'll alert you when job updates arrive.
+              </Text>
+            </View>
+          )}
 
-        <View style={styles.emptyFooter}>
-          <Text style={styles.footerText}>Stay active to get more opportunities!</Text>
-        </View>
-        
-
+          {notifications.length > 0 && (
+            <View style={styles.emptyFooter}>
+              <Bell size={20} color="#CBD5E1" />
+              <Text style={styles.footerText}>You're all caught up!</Text>
+            </View>
+          )}
+        </Animated.View>
       </ScrollView>
     </Layout>
   );
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 20,
-    gap: 20,
-    paddingBottom: 100,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#111827',
-    letterSpacing: -0.5,
-  },
-  markReadText: {
-    fontSize: 13,
-    color: '#1D4ED8',
-    fontWeight: '700',
-  },
-  notiList: {
-    gap: 12,
-  },
-  notiCard: {
-    padding: 16,
-    borderRadius: 24,
-    backgroundColor: '#FFF',
-    flexDirection: 'row',
-    gap: 16,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  notiCardUnread: {
-    borderColor: '#05966920',
-    backgroundColor: '#F8FAFC',
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notiInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  notiHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  notiTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  notiTime: {
-    fontSize: 10,
-    color: '#94A3B8',
-    fontWeight: '600',
-  },
-  notiBody: {
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 18,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  unreadTag: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#059669',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 8,
-  },
-  unreadTagText: {
-    color: '#FFF',
-    fontSize: 8,
-    fontWeight: '900',
-  },
-  emptyFooter: {
-    alignItems: 'center',
-    marginTop: 40,
-    opacity: 0.5,
-  },
-  footerText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '600',
-    fontStyle: 'italic',
-  },
-});
