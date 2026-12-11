@@ -8,6 +8,15 @@ const notificationSlice = createSlice({
   name: 'notifications',
   initialState,
   reducers: {
+    setNotifications: (state, action) => {
+      state.notifications = Array.isArray(action.payload)
+        ? action.payload.map(n => ({
+            ...n,
+            body: n.body || n.message || '',
+            createdAt: n.createdAt || new Date().toISOString(),
+          }))
+        : [];
+    },
     addNotification: (state, action) => {
       // Prevents duplicates
       const exists = state.notifications.find(n => n.id === action.payload.id);
@@ -36,5 +45,5 @@ const notificationSlice = createSlice({
   },
 });
 
-export const { addNotification, markAllRead, markAsRead, clearNotifications } = notificationSlice.actions;
+export const { setNotifications, addNotification, markAllRead, markAsRead, clearNotifications } = notificationSlice.actions;
 export default notificationSlice.reducer;

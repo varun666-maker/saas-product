@@ -78,6 +78,7 @@ function InsightsStack() {
 function MainTabs() {
   return (
     <Tab.Navigator
+      initialRouteName="JobsTab"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#2563EB',
@@ -96,14 +97,14 @@ function MainTabs() {
       }}
     >
       <Tab.Screen
-        name="HomeTab"
-        component={DashboardStack}
-        options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }}
-      />
-      <Tab.Screen
         name="JobsTab"
         component={JobsStack}
         options={{ title: 'Jobs', tabBarIcon: ({ color, size }) => <Briefcase color={color} size={size} /> }}
+      />
+      <Tab.Screen
+        name="HomeTab"
+        component={DashboardStack}
+        options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }}
       />
       <Tab.Screen
         name="InsightsTab"

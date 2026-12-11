@@ -1,59 +1,43 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, Animated } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Alert, Animated, Linking, Image } from 'react-native';
 import { Text, Surface, Divider, ActivityIndicator } from 'react-native-paper';
-import { MapPin, Phone, MessageCircle, Navigation, CheckCircle2, User, Clock, ShieldCheck, Flag, AlertTriangle, ShieldAlert, PhoneCall, Hourglass } from 'lucide-react-native';
+import { MapPin, Phone, MessageCircle, Navigation, CheckCircle2, User, Clock, ShieldCheck, Flag, AlertTriangle, ShieldAlert, PhoneCall, Hourglass, Radio, Zap, Sparkles, Image as ImageIcon, X } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Modal, Portal } from 'react-native-paper';
 import * as Location from 'expo-location';
-import Svg, { Path, Circle, Marker, G, Line, Rect } from 'react-native-svg';
+import { useSelector } from 'react-redux';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
-import api from '../services/api';
+import LiveMapView from '../components/LiveMapView';
+import api, { resolveMediaUrl } from '../services/api';
 import { getSocket } from '../services/socket';
 
 export default function ActiveJob() {
   const navigation = useNavigation();
   const route = useRoute();
+  const user = useSelector(state => state.user?.user);
 
   // jobId passed from JobFeed when a job is accepted
   const jobId = route?.params?.jobId || 'JOB123';
-  const workerId = route?.params?.workerId || 'mock_worker_id';
+  const workerId = route?.params?.workerId || user?.id || activeJob?.workerId;
 
   const [activeJob, setActiveJob] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [showEmergencyModal, setShowEmergencyModal] = React.useState(false);
+  const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [waitingForCustomer, setWaitingForCustomer] = useState(false);
   const [markingComplete, setMarkingComplete] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const [showMap, setShowMap] = useState(false);
-  const [workerCoords, setWorkerCoords] = useState({ latitude: 19.0760, longitude: 72.8777 });
+  const [workerCoords, setWorkerCoords] = useState(null);
+  const [liveDistanceKm, setLiveDistanceKm] = useState(null);
+  const [liveEtaMinutes, setLiveEtaMinutes] = useState(null);
+  const [gpsActive, setGpsActive] = useState(false);
   const [mapLoading, setMapLoading] = useState(false);
+  const [previewUri, setPreviewUri] = useState(null);
 
   // Pulsing animation for the waiting state
   const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  const mapAnimatedValue = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let animation;
-    if (showMap) {
-      mapAnimatedValue.setValue(0);
-      animation = Animated.loop(
-        Animated.timing(mapAnimatedValue, {
-          toValue: 1,
-          duration: 6000,
-          useNativeDriver: false,
-        })
-      );
-      animation.start();
-    } else {
-      mapAnimatedValue.setValue(0);
-    }
-    return () => {
-      if (animation) animation.stop();
-    };
-  }, [showMap]);
 
   useEffect(() => {
     if (waitingForCustomer) {
@@ -74,6 +58,12 @@ export default function ActiveJob() {
       const data = res.data || res;
       if (data.success && data.job) {
         setActiveJob(data.job);
+        if (!workerCoords && data.job.worker?.lastLat != null && data.job.worker?.lastLng != null) {
+          setWorkerCoords({
+            latitude: data.job.worker.lastLat,
+            longitude: data.job.worker.lastLng,
+          });
+        }
         if (data.job.status === 'PENDING_CUSTOMER_CONFIRMATION') {
           setWaitingForCustomer(true);
         } else if (data.job.status === 'COMPLETED') {
@@ -135,15 +125,90 @@ export default function ActiveJob() {
       }
     };
 
+    const handleLocationUpdate = (data) => {
+      if (data?.distanceKm !== undefined) setLiveDistanceKm(data.distanceKm);
+      if (data?.etaMinutes !== undefined) setLiveEtaMinutes(data.etaMinutes);
+    };
+
     socket.on('customer_confirmed', handleCustomerConfirmed);
     socket.on('job_status_update', handleJobStatusUpdate);
+    socket.on('location_update', handleLocationUpdate);
 
     return () => {
       socket.emit('leave_job_room', { jobId });
       socket.off('customer_confirmed', handleCustomerConfirmed);
       socket.off('job_status_update', handleJobStatusUpdate);
+      socket.off('location_update', handleLocationUpdate);
     };
   }, [jobId, workerId]);
+
+  // Automatic real-time GPS streaming while job is active (removes manual "Arriving" clicks)
+  useEffect(() => {
+    const resolvedWorkerId = activeJob?.workerId || user?.id;
+    const isTrackable = activeJob && ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'].includes(activeJob.status);
+    if (!isTrackable || !resolvedWorkerId) return;
+
+    let subscription = null;
+    let pollTimer = null;
+    let cancelled = false;
+    const socket = getSocket();
+
+    const emitCurrentPos = async () => {
+      try {
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (!cancelled && pos?.coords) {
+          setWorkerCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+          socket.emit('update_location', {
+            workerId: resolvedWorkerId,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            jobId,
+          });
+        }
+      } catch (e) {}
+    };
+
+    const startTracking = async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted' || cancelled) return;
+
+        setGpsActive(true);
+        await emitCurrentPos();
+
+        pollTimer = setInterval(emitCurrentPos, 5000);
+
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 4000,
+            distanceInterval: 15,
+          },
+          (pos) => {
+            if (cancelled || !pos?.coords) return;
+            setWorkerCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+            socket.emit('update_location', {
+              workerId: resolvedWorkerId,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              jobId,
+            });
+          }
+        );
+      } catch (err) {
+        console.warn('[ActiveJob] GPS tracking unavailable:', err?.message);
+      }
+    };
+
+    startTracking();
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (subscription && typeof subscription.remove === 'function') {
+        subscription.remove();
+      }
+    };
+  }, [activeJob?.id, activeJob?.status, activeJob?.workerId, user?.id, jobId]);
 
   const updateJobStatus = async (status) => {
     setUpdatingStatus(true);
@@ -152,6 +217,12 @@ export default function ActiveJob() {
       const data = res.data || res;
       if (data.success && data.job) {
         setActiveJob(data.job);
+        if (!workerCoords && data.job.worker?.lastLat != null && data.job.worker?.lastLng != null) {
+          setWorkerCoords({
+            latitude: data.job.worker.lastLat,
+            longitude: data.job.worker.lastLng,
+          });
+        }
       }
     } catch (err) {
       console.error('[ActiveJob] Update status error:', err?.response?.data || err.message);
@@ -201,56 +272,62 @@ export default function ActiveJob() {
     : '10:30 AM';
 
   const renderStatusButton = () => {
-    if (activeJob.status === 'ACCEPTED') {
+    if (activeJob.status === 'ACCEPTED' || activeJob.status === 'ON_THE_WAY') {
       return (
-        <TouchableOpacity
-          style={[styles.primaryActionBtn, updatingStatus && styles.btnDisabled]}
-          onPress={() => updateJobStatus('ON_THE_WAY')}
-          activeOpacity={0.8}
-          disabled={updatingStatus}
-        >
-          <View style={styles.primaryIconBox}>
-            {updatingStatus ? <ActivityIndicator color="#FFF" size="small" /> : <Navigation size={24} color="#FFF" />}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.primaryBtnTitle}>I'm on my way</Text>
-            <Text style={styles.primaryBtnSub}>Tap when you start traveling</Text>
-          </View>
-        </TouchableOpacity>
-      );
-    } else if (activeJob.status === 'ON_THE_WAY') {
-      return (
-        <TouchableOpacity
-          style={[styles.primaryActionBtn, updatingStatus && styles.btnDisabled]}
-          onPress={() => updateJobStatus('WORK_STARTED')}
-          activeOpacity={0.8}
-          disabled={updatingStatus}
-        >
-          <View style={styles.primaryIconBox}>
-            {updatingStatus ? <ActivityIndicator color="#FFF" size="small" /> : <MapPin size={24} color="#FFF" />}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.primaryBtnTitle}>I've Arrived</Text>
-            <Text style={styles.primaryBtnSub}>Tap to start the work</Text>
-          </View>
-        </TouchableOpacity>
+        <View style={{ gap: 10 }}>
+          <Surface style={{ backgroundColor: '#EFF6FF', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: '#BFDBFE' }} elevation={0}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              <Radio size={18} color="#2563EB" />
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#1E3A8A' }}>
+                {activeJob.status === 'ACCEPTED' ? 'Auto-Tracking Ready' : 'Live GPS En Route'}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 13, color: '#3B82F6', fontWeight: '600', lineHeight: 18 }}>
+              {gpsActive
+                ? `Sharing live location automatically${liveDistanceKm !== null ? ` • ${Number(liveDistanceKm).toFixed(1)} km away (~${liveEtaMinutes || 5} min)` : ''}. Arrival is detected automatically within 100m.`
+                : 'Enable location permission so the customer can see you on the live map automatically.'}
+            </Text>
+          </Surface>
+
+          <TouchableOpacity
+            style={{ alignSelf: 'center', paddingVertical: 6 }}
+            onPress={() => updateJobStatus('WORK_STARTED')}
+            disabled={updatingStatus}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B', textDecorationLine: 'underline' }}>
+              {updatingStatus ? 'Updating...' : 'GPS unavailable? Tap if already at location'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       );
     } else if (activeJob.status === 'WORK_STARTED') {
       return (
-        <TouchableOpacity
-          style={[styles.primaryActionBtn, markingComplete && styles.btnDisabled]}
-          onPress={handleMarkComplete}
-          activeOpacity={0.8}
-          disabled={markingComplete}
-        >
-          <View style={styles.primaryIconBox}>
-            {markingComplete ? <ActivityIndicator color="#FFF" size="small" /> : <CheckCircle2 size={24} color="#FFF" />}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.primaryBtnTitle}>Mark as Completed</Text>
-            <Text style={styles.primaryBtnSub}>Notify customer to verify work</Text>
-          </View>
-        </TouchableOpacity>
+        <View style={{ gap: 12 }}>
+          <Surface style={{ backgroundColor: '#FFFBEB', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#FDE68A', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} elevation={0}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#D97706' }} />
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                Work In Progress (Auto-Active)
+              </Text>
+            </View>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>LIVE</Text>
+          </Surface>
+
+          <TouchableOpacity
+            style={[styles.primaryActionBtn, markingComplete && styles.btnDisabled]}
+            onPress={handleMarkComplete}
+            activeOpacity={0.8}
+            disabled={markingComplete}
+          >
+            <View style={styles.primaryIconBox}>
+              {markingComplete ? <ActivityIndicator color="#FFF" size="small" /> : <CheckCircle2 size={24} color="#FFF" />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.primaryBtnTitle}>Completed Work</Text>
+              <Text style={styles.primaryBtnSub}>Notify customer to confirm & unlock billing</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       );
     }
   };
@@ -276,22 +353,15 @@ export default function ActiveJob() {
 
   const renderMapModal = () => {
     if (!showMap) return null;
-
-    const svgWidth = 320;
-    const svgHeight = 280;
-    const pathD = "M 40 220 Q 120 200 120 120 T 280 60";
-
-    const translateX = mapAnimatedValue.interpolate({
-      inputRange: [0, 0.25, 0.5, 0.75, 1],
-      outputRange: [40, 100, 120, 200, 280]
-    });
-
-    const translateY = mapAnimatedValue.interpolate({
-      inputRange: [0, 0.25, 0.5, 0.75, 1],
-      outputRange: [220, 190, 120, 80, 60]
-    });
-
     const destinationLabel = activeJob?.customer?.name || "Customer's Home";
+    const destCoords = {
+      lat: activeJob?.lat ?? workerCoords?.latitude ?? 12.2958,
+      lng: activeJob?.lng ?? workerCoords?.longitude ?? 76.6394,
+    };
+    const originCoords = {
+      lat: workerCoords?.latitude ?? activeJob?.worker?.lastLat ?? destCoords.lat,
+      lng: workerCoords?.longitude ?? activeJob?.worker?.lastLng ?? destCoords.lng,
+    };
 
     return (
       <Portal>
@@ -301,83 +371,24 @@ export default function ActiveJob() {
           contentContainerStyle={styles.mapModalContainer}
         >
           <Surface style={styles.mapCard} elevation={5}>
-            <Text style={styles.mapTitle}>Live Navigation Route</Text>
-            <Text style={styles.mapSub}>Tracing route from your location to {destinationLabel}</Text>
-            
-            <View style={styles.mapCanvasBox}>
-              {mapLoading ? (
+            <Text style={styles.mapTitle}>Live OpenStreetMap Route</Text>
+            <Text style={styles.mapSub}>Tracing route from your GPS to {destinationLabel}</Text>
+
+            {mapLoading ? (
+              <View style={styles.mapCanvasBox}>
                 <ActivityIndicator size="large" color="#1D4ED8" />
-              ) : (
-                <View style={{ width: svgWidth, height: svgHeight, position: 'relative' }}>
-                  <Svg width={svgWidth} height={svgHeight} viewBox={`0 0 ${svgWidth} ${svgHeight}`}>
-                    <Line x1="0" y1="50" x2="320" y2="50" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="0" y1="100" x2="320" y2="100" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="0" y1="150" x2="320" y2="150" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="0" y1="200" x2="320" y2="200" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="80" y1="0" x2="80" y2="280" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="160" y1="0" x2="160" y2="280" stroke="#E2E8F0" strokeWidth="1" />
-                    <Line x1="240" y1="0" x2="240" y2="280" stroke="#E2E8F0" strokeWidth="1" />
-
-                    <Rect x="20" y="20" width="50" height="50" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                    <Rect x="150" y="30" width="80" height="40" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                    <Rect x="180" y="150" width="100" height="80" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                    <Rect x="20" y="120" width="70" height="60" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-
-                    <Path
-                      d={pathD}
-                      fill="none"
-                      stroke="#CBD5E1"
-                      strokeWidth="14"
-                      strokeLinecap="round"
-                    />
-                    <Path
-                      d={pathD}
-                      fill="none"
-                      stroke="#2563EB"
-                      strokeWidth="6"
-                      strokeLinecap="round"
-                      strokeDasharray="4 4"
-                    />
-
-                    <Circle cx="40" cy="220" r="10" fill="#EF4444" />
-                    <Circle cx="40" cy="220" r="4" fill="#FFF" />
-
-                    <Circle cx="280" cy="60" r="12" fill="#10B981" />
-                    <Circle cx="280" cy="60" r="5" fill="#FFF" />
-                  </Svg>
-
-                  <Animated.View
-                    style={[
-                      styles.workerPointer,
-                      {
-                        left: translateX,
-                        top: translateY,
-                        marginLeft: -10,
-                        marginTop: -10,
-                      }
-                    ]}
-                  >
-                    <View style={styles.workerPointerDot} />
-                    <View style={styles.workerPointerRing} />
-                  </Animated.View>
-                </View>
-              )}
-            </View>
-            
-            <View style={styles.mapMetricsRow}>
-              <View style={styles.mapMetricItem}>
-                <Text style={styles.mapMetricLabel}>DISTANCE</Text>
-                <Text style={styles.mapMetricValue}>1.4 km</Text>
               </View>
-              <View style={styles.mapMetricItem}>
-                <Text style={styles.mapMetricLabel}>EST. TIME</Text>
-                <Text style={styles.mapMetricValue}>6 mins</Text>
-              </View>
-              <View style={styles.mapMetricItem}>
-                <Text style={styles.mapMetricLabel}>TRAFFIC</Text>
-                <Text style={[styles.mapMetricValue, { color: '#059669' }]}>Light</Text>
-              </View>
-            </View>
+            ) : (
+              <LiveMapView
+                origin={originCoords}
+                destination={destCoords}
+                originLabel="You (Live GPS)"
+                destinationLabel={destinationLabel}
+                distanceKm={liveDistanceKm}
+                etaMinutes={liveEtaMinutes}
+                height={270}
+              />
+            )}
 
             <TouchableOpacity style={styles.closeMapBtn} onPress={() => setShowMap(false)}>
               <Text style={styles.closeMapBtnText}>Close Map Navigation</Text>
@@ -408,7 +419,18 @@ export default function ActiveJob() {
               <Text style={styles.jobType}>{activeJob.categoryName || activeJob.category}</Text>
             </View>
             <View style={styles.actionIcons}>
-              <TouchableOpacity style={styles.iconBtn}><Phone size={20} color="#059669" /></TouchableOpacity>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={() => {
+                  if (activeJob.customer?.phone) {
+                    Linking.openURL(`tel:${activeJob.customer.phone}`).catch(() => {});
+                  } else {
+                    Alert.alert('Phone unavailable', 'Customer phone number is not listed.');
+                  }
+                }}
+              >
+                <Phone size={20} color="#059669" />
+              </TouchableOpacity>
               <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Chat', { jobId: activeJob.id, workerName: activeJob.customer?.name })}><MessageCircle size={20} color="#1D4ED8" /></TouchableOpacity>
             </View>
           </View>
@@ -424,6 +446,101 @@ export default function ActiveJob() {
           </View>
         </Surface>
 
+        {/* Inline Live Map Route to Customer */}
+        {(activeJob.lat != null || activeJob.worker?.lastLat != null || workerCoords) && (
+          <View>
+            <LiveMapView
+              origin={{
+                lat: workerCoords?.latitude ?? activeJob.worker?.lastLat ?? activeJob.lat,
+                lng: workerCoords?.longitude ?? activeJob.worker?.lastLng ?? activeJob.lng,
+              }}
+              destination={{
+                lat: activeJob.lat ?? workerCoords?.latitude ?? activeJob.worker?.lastLat,
+                lng: activeJob.lng ?? workerCoords?.longitude ?? activeJob.worker?.lastLng,
+              }}
+              originLabel="You (Live GPS)"
+              destinationLabel={activeJob.customer?.name || 'Customer'}
+              distanceKm={liveDistanceKm}
+              etaMinutes={liveEtaMinutes}
+              height={210}
+            />
+          </View>
+        )}
+
+        {/* Customer Problem, Media & Estimated Earnings Card */}
+        <Surface style={styles.customerCard} elevation={2}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748B', letterSpacing: 0.6 }}>
+              CUSTOMER PROBLEM & DETAILS
+            </Text>
+            {activeJob.urgency && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EF4444', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
+                <Zap size={10} color="#FFF" fill="#FFF" />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFF' }}>URGENT</Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#0F172A', lineHeight: 23, marginBottom: 12 }}>
+            {activeJob.description || 'Service request'}
+          </Text>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            <View style={{ backgroundColor: '#F8FAFC', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>
+                Schedule: {activeJob.preferredTime || (activeJob.urgency ? 'Urgent' : 'ASAP')}
+              </Text>
+            </View>
+            {activeJob.estimatedDuration && (
+              <View style={{ backgroundColor: '#F5F3FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#DDD6FE' }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#6D28D9' }}>
+                  Est. Time: {activeJob.estimatedDuration}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {Array.isArray(activeJob.media) && activeJob.media.length > 0 && (
+            <View style={{ marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                <ImageIcon size={13} color="#64748B" />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B' }}>
+                  Attached Photos / Media ({activeJob.media.length})
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {activeJob.media.map((rawUri, idx) => {
+                  const uri = resolveMediaUrl(rawUri);
+                  return (
+                    <TouchableOpacity key={`${rawUri}-${idx}`} onPress={() => setPreviewUri(uri)} activeOpacity={0.85}>
+                      <Image
+                        source={{ uri }}
+                        style={{ width: 82, height: 82, borderRadius: 14, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0' }}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          <Divider style={styles.cardDivider} />
+
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={16} color="#059669" />
+              <View>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>ESTIMATED EARNINGS</Text>
+                <Text style={{ fontSize: 11, color: '#64748B' }}>Net take-home after completion</Text>
+              </View>
+            </View>
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#059669' }}>
+              ₹{activeJob.workerEstimatedEarning ?? Math.max(Math.round((activeJob.price || 750) - 25), 150)}
+            </Text>
+          </View>
+        </Surface>
+
         {/* Job Metrics */}
         <View style={styles.metricsGrid}>
           <Surface style={styles.metricBox} elevation={1}>
@@ -433,8 +550,18 @@ export default function ActiveJob() {
           </Surface>
           <Surface style={styles.metricBox} elevation={1}>
             <ShieldCheck size={20} color="#059669" />
-            <Text style={styles.metricVal}>{waitingForCustomer ? 'Waiting' : 'Active'}</Text>
-            <Text style={styles.metricLabel}>STATUS</Text>
+            <Text style={styles.metricVal} numberOfLines={1}>
+              {activeJob.status === 'ACCEPTED'
+                ? 'Accepted'
+                : activeJob.status === 'ON_THE_WAY'
+                  ? 'On The Way'
+                  : activeJob.status === 'WORK_STARTED'
+                    ? 'In Progress'
+                    : activeJob.status === 'PENDING_CUSTOMER_CONFIRMATION'
+                      ? 'Confirming'
+                      : activeJob.status}
+            </Text>
+            <Text style={styles.metricLabel}>CURRENT STATUS</Text>
           </Surface>
         </View>
 
@@ -450,7 +577,7 @@ export default function ActiveJob() {
               </Animated.View>
               <Text style={styles.waitingTitle}>Waiting for Customer</Text>
               <Text style={styles.waitingSub}>
-                The customer has been notified to verify your work. Once they confirm, you'll be taken to the billing screen automatically.
+                The customer has been notified to confirm work completion. Once they confirm, you can send the final bill right away.
               </Text>
               <ActivityIndicator color="#1D4ED8" size="small" style={{ marginTop: 12 }} />
             </Surface>
@@ -473,7 +600,7 @@ export default function ActiveJob() {
 
         <View style={styles.platformBadge}>
           <ShieldCheck size={16} color="#64748B" />
-          <Text style={styles.platformText}>INSURED BY SAFEHOME PLATFORM</Text>
+          <Text style={styles.platformText}>INSURED BY SERVICE CONNECT</Text>
         </View>
 
       </ScrollView>
@@ -537,6 +664,26 @@ export default function ActiveJob() {
         </Modal>
       </Portal>
       {renderMapModal()}
+      <Portal>
+        <Modal
+          visible={Boolean(previewUri)}
+          onDismiss={() => setPreviewUri(null)}
+          contentContainerStyle={{ padding: 20, alignItems: 'center' }}
+        >
+          <Surface style={{ backgroundColor: '#0F172A', borderRadius: 20, padding: 12, width: '100%' }} elevation={5}>
+            <TouchableOpacity onPress={() => setPreviewUri(null)} style={{ alignSelf: 'flex-end', padding: 6 }}>
+              <X size={20} color="#FFF" />
+            </TouchableOpacity>
+            {previewUri && (
+              <Image
+                source={{ uri: previewUri }}
+                style={{ width: '100%', height: 320, borderRadius: 12 }}
+                resizeMode="contain"
+              />
+            )}
+          </Surface>
+        </Modal>
+      </Portal>
     </Layout>
   );
 }

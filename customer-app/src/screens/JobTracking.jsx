@@ -5,6 +5,7 @@ import { Star, MessageCircle, User, CheckCircle2, Clock, Ban, Navigation, MapPin
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import LiveMapView from '../components/LiveMapView';
 import { MOCK_JOBS } from '../data/mockData';
 import api from '../services/api';
 import { getSocket } from '../services/socket';
@@ -34,8 +35,12 @@ function ProInfoCard({ worker, onChat }) {
   );
 }
 
-function ArrivalCountdown({ minutes }) {
-  const [timeLeft, setTimeLeft] = useState(minutes * 60);
+function ArrivalCountdown({ minutes, distanceKm }) {
+  const [timeLeft, setTimeLeft] = useState((minutes || 15) * 60);
+
+  useEffect(() => {
+    setTimeLeft((minutes || 15) * 60);
+  }, [minutes]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -51,14 +56,18 @@ function ArrivalCountdown({ minutes }) {
     <Surface style={styles.countdownCard} elevation={4}>
       <View style={styles.countdownHeader}>
         <Navigation size={16} color="#FFF" />
-        <Text style={styles.countdownTitle}>PRO EN ROUTE</Text>
+        <Text style={styles.countdownTitle}>LIVE PRO ARRIVAL</Text>
       </View>
       <Text style={styles.countdownTimer}>
         {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
       </Text>
       <View style={styles.countdownFooter}>
         <MapPin size={12} color="rgba(255,255,255,0.7)" />
-        <Text style={styles.countdownMeta}>Currently 1.2km away from your home</Text>
+        <Text style={styles.countdownMeta}>
+          {distanceKm !== null && distanceKm !== undefined
+            ? `Currently ${Number(distanceKm).toFixed(1)} km away (live GPS)`
+            : 'Sharing live GPS coordinates to your home'}
+        </Text>
       </View>
     </Surface>
   );
@@ -164,6 +173,9 @@ export default function JobTracking() {
   const [customerConfirmed, setCustomerConfirmed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [waitingForBill, setWaitingForBill] = useState(false);
+  const [workerLocation, setWorkerLocation] = useState(null);
+  const [liveDistanceKm, setLiveDistanceKm] = useState(null);
+  const [liveEtaMinutes, setLiveEtaMinutes] = useState(15);
 
   // Pulsing animation for waiting state
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -211,14 +223,16 @@ export default function JobTracking() {
       const data = res.data || res;
       if (data.success && data.job) {
         setActiveJob(data.job);
+        if (data.job.worker?.lastLat != null && data.job.worker?.lastLng != null) {
+          setWorkerLocation({ lat: data.job.worker.lastLat, lng: data.job.worker.lastLng });
+        }
         if (data.job.status === 'PENDING_CUSTOMER_CONFIRMATION') {
           setCustomerConfirmed(false);
           setWaitingForBill(false);
         } else if (data.job.status === 'COMPLETED' || data.job.status === 'CLOSED') {
           setCustomerConfirmed(true);
-          setWaitingForBill(false);
-          
-          if (data.job.status === 'COMPLETED' && data.job.price) {
+          if (data.job.status === 'COMPLETED' && data.job.serviceCharge != null) {
+            setWaitingForBill(false);
             navigation.navigate('ConfirmPayment', {
               job: data.job,
               charges: {
@@ -230,6 +244,10 @@ export default function JobTracking() {
                 paymentMethod: data.job.paymentMethod || 'UPI'
               }
             });
+          } else if (data.job.status === 'COMPLETED') {
+            setWaitingForBill(true);
+          } else {
+            setWaitingForBill(false);
           }
         }
       } else {
@@ -307,15 +325,29 @@ export default function JobTracking() {
       });
     };
 
+    const handleLocationUpdate = (loc) => {
+      if (loc?.lat !== undefined && loc?.lng !== undefined) {
+        setWorkerLocation({ lat: loc.lat, lng: loc.lng });
+      }
+      if (loc?.distanceKm !== null && loc?.distanceKm !== undefined) {
+        setLiveDistanceKm(loc.distanceKm);
+      }
+      if (loc?.etaMinutes !== null && loc?.etaMinutes !== undefined) {
+        setLiveEtaMinutes(loc.etaMinutes);
+      }
+    };
+
     socket.on('job_status_update', handleJobStatusUpdate);
     socket.on('notification', handleNotification);
     socket.on('bill_ready', handleBillReady);
+    socket.on('location_update', handleLocationUpdate);
 
     return () => {
       socket.emit('leave_job_room', { jobId: currentJobId });
       socket.off('job_status_update', handleJobStatusUpdate);
       socket.off('notification', handleNotification);
       socket.off('bill_ready', handleBillReady);
+      socket.off('location_update', handleLocationUpdate);
     };
   }, [routeJobId, activeJob?.id]);
 
@@ -326,9 +358,22 @@ export default function JobTracking() {
     'Other'
   ];
 
-  const handleCancel = () => {
-    setShowCancelModal(false);
-    navigation.navigate('Home');
+  const handleCancel = async () => {
+    try {
+      const currentJobId = routeJobId || activeJob?.id;
+      await api.post(`/jobs/${currentJobId}/cancel`, {
+        reason: cancelReason || 'Customer cancelled',
+      });
+      setShowCancelModal(false);
+      navigation.navigate('HomeTab');
+    } catch (err) {
+      setShowCancelModal(false);
+      Alert.alert(
+        'Cancellation Failed',
+        err?.response?.data?.message || 'Could not cancel this job. Please try again.',
+        [{ text: 'OK' }]
+      );
+    }
   };
 
   const handleConfirmCompletion = async () => {
@@ -338,7 +383,7 @@ export default function JobTracking() {
       await api.post(`/jobs/${currentJobId}/confirm`);
       setCustomerConfirmed(true);
       setWaitingForBill(true);
-      console.log('[JobTracking] Customer confirmed job:', currentJobId);
+      console.log('[JobTracking] Customer confirmed completion, waiting for worker bill:', currentJobId);
     } catch (err) {
       console.error('[JobTracking] Confirm error:', err?.response?.data || err.message);
       Alert.alert(
@@ -356,7 +401,7 @@ export default function JobTracking() {
   if (isLoading) {
     return (
       <Layout>
-        <Header title="SafeHome Tracking" showBack />
+        <Header title="Service Connect Tracking" showBack />
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' }}>
           <ActivityIndicator size="large" color="#2563EB" />
           <Text style={{ marginTop: 12, color: '#64748B', fontWeight: '600' }}>Loading job progress...</Text>
@@ -368,7 +413,7 @@ export default function JobTracking() {
   if (!activeJob) {
     return (
       <Layout>
-        <Header title="SafeHome Tracking" showBack />
+        <Header title="Service Connect Tracking" showBack />
         <View style={emptyStyles.container}>
           <View style={emptyStyles.iconBox}>
             <MapPin size={48} color="#2563EB" />
@@ -392,12 +437,12 @@ export default function JobTracking() {
 
   return (
     <Layout>
-      <Header title="SafeHome Tracking" showBack />
+      <Header title="Service Connect Tracking" showBack />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
         <View style={styles.heartBanner}>
           <Heart size={14} color="#F43F5E" fill="#F43F5E" />
-          <Text style={styles.heartText}>Your home safety is our top priority</Text>
+          <Text style={styles.heartText}>Service Connect • Live GPS & Verified Care</Text>
         </View>
 
         <ProInfoCard 
@@ -406,7 +451,31 @@ export default function JobTracking() {
         />
 
         {activeJob.currentStep >= 1 && activeJob.currentStep < 4 && (
-          <ArrivalCountdown minutes={15} />
+          <>
+            <ArrivalCountdown minutes={liveEtaMinutes} distanceKm={liveDistanceKm} />
+            <View style={{ marginBottom: 18 }}>
+              <LiveMapView
+                origin={
+                  workerLocation ||
+                  (activeJob.worker?.lastLat != null && activeJob.worker?.lastLng != null
+                    ? { lat: activeJob.worker.lastLat, lng: activeJob.worker.lastLng }
+                    : {
+                        lat: (activeJob.lat ?? 12.2958) + 0.005,
+                        lng: (activeJob.lng ?? 76.6394) + 0.005,
+                      })
+                }
+                destination={{
+                  lat: activeJob.lat ?? 12.2958,
+                  lng: activeJob.lng ?? 76.6394,
+                }}
+                originLabel={activeJob.worker?.name || 'Professional'}
+                destinationLabel="Your Home"
+                distanceKm={liveDistanceKm}
+                etaMinutes={liveEtaMinutes}
+                height={230}
+              />
+            </View>
+          </>
         )}
 
         <Surface style={styles.progressContainer} elevation={1}>

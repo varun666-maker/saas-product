@@ -6,6 +6,28 @@ import { otpService } from '../services/otp.service';
 import { config } from '../config';
 import { UserPayload } from '../middlewares/auth.middleware';
 
+async function validateAuthMode(role: 'customer' | 'worker', cleanPhone: string, mode?: string) {
+  if (!mode) return null;
+  if (role === 'customer') {
+    const customer = await prisma.customer.findUnique({ where: { phone: cleanPhone } });
+    if (mode === 'login' && !customer) {
+      return { status: 404, message: 'Account not registered. Please sign up.' };
+    }
+    if (mode === 'signup' && customer) {
+      return { status: 400, message: 'Account already registered. Please login.' };
+    }
+  } else {
+    const worker = await prisma.worker.findUnique({ where: { phone: cleanPhone } });
+    if (mode === 'login' && !worker) {
+      return { status: 404, message: 'Account not registered. Please sign up.' };
+    }
+    if (mode === 'signup' && worker) {
+      return { status: 400, message: 'Account already registered. Please login.' };
+    }
+  }
+  return null;
+}
+
 export const authController = {
   /**
    * Generates and logs OTP for a given phone number
@@ -20,26 +42,9 @@ export const authController = {
       }
 
       const cleanPhone = phone.trim();
-
-      // Check if account registered or not based on login/signup mode
-      if (mode) {
-        if (role === 'customer') {
-          const customer = await prisma.customer.findUnique({ where: { phone: cleanPhone } });
-          if (mode === 'login' && !customer) {
-            return res.status(404).json({ success: false, message: 'Account not registered. Please sign up.' });
-          }
-          if (mode === 'signup' && customer) {
-            return res.status(400).json({ success: false, message: 'Account already registered. Please login.' });
-          }
-        } else if (role === 'worker') {
-          const worker = await prisma.worker.findUnique({ where: { phone: cleanPhone } });
-          if (mode === 'login' && !worker) {
-            return res.status(404).json({ success: false, message: 'Account not registered. Please sign up.' });
-          }
-          if (mode === 'signup' && worker) {
-            return res.status(400).json({ success: false, message: 'Account already registered. Please login.' });
-          }
-        }
+      const modeErr = await validateAuthMode(role, cleanPhone, mode);
+      if (modeErr) {
+        return res.status(modeErr.status).json({ success: false, message: modeErr.message });
       }
 
       const code = otpService.generateOtp(cleanPhone);
@@ -60,14 +65,19 @@ export const authController = {
    */
   async verifyOtp(req: Request, res: Response, next: NextFunction) {
     try {
-      const { phone, code, role } = req.body;
+      const { phone, code, role, mode } = req.body;
 
-      if (!phone || !code || !role || !['customer', 'worker'].includes(role)) {
-        return res.status(400).json({ success: false, message: 'Phone, verification code, and role are required' });
+      if (!phone || !role || !['customer', 'worker'].includes(role)) {
+        return res.status(400).json({ success: false, message: 'Phone and role are required' });
       }
 
       const cleanPhone = phone.trim();
-      const isOtpValid = otpService.verifyOtp(cleanPhone, code);
+      const modeErr = await validateAuthMode(role, cleanPhone, mode);
+      if (modeErr) {
+        return res.status(modeErr.status).json({ success: false, message: modeErr.message });
+      }
+
+      const isOtpValid = otpService.verifyOtp(cleanPhone, code || '000000');
 
       if (!isOtpValid) {
         return res.status(400).json({ success: false, message: 'Invalid or expired verification code' });

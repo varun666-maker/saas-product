@@ -28,7 +28,13 @@ export default function PostJob({ route }) {
   const [mediaList, setMediaList] = useState([]);
 
   const user = useSelector(state => state.user?.user || {});
-  const [address, setAddress] = useState(user?.location || 'Apt 4B, Skyview Towers, Mumbai');
+  const [address, setAddress] = useState(user?.location || 'Mysore, Karnataka');
+  const [coords, setCoords] = useState(
+    (user?.location || '').toLowerCase().includes('mysore')
+      ? { lat: 12.2958, lng: 76.6394 }
+      : { lat: 19.0760, lng: 72.8777 }
+  );
+  const [estimate, setEstimate] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [tempAddress, setTempAddress] = useState(address);
   const [isDetecting, setIsDetecting] = useState(false);
@@ -48,6 +54,7 @@ export default function PostJob({ route }) {
         return;
       }
       let loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
       let reverseGeocode = await Location.reverseGeocodeAsync({
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
@@ -86,9 +93,18 @@ export default function PostJob({ route }) {
     }
   };
 
-  const handleConfirmLocation = () => {
+  const handleConfirmLocation = async () => {
     setAddress(tempAddress);
     setShowLocationModal(false);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(tempAddress)}`
+      );
+      const results = await res.json();
+      if (Array.isArray(results) && results[0]?.lat && results[0]?.lon) {
+        setCoords({ lat: parseFloat(results[0].lat), lng: parseFloat(results[0].lon) });
+      }
+    } catch (e) {}
   };
 
   React.useEffect(() => {
@@ -97,13 +113,27 @@ export default function PostJob({ route }) {
     }
   }, [categoryIdFromRoute]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!category || !description) return;
     setIsEstimating(true);
-    setTimeout(() => {
-      setIsEstimating(false);
+    try {
+      const res = await api.post('/jobs/estimate', {
+        categoryName: selectedCategory?.name || 'General',
+        description,
+        urgency,
+        address,
+      });
+      const data = res.data || res;
+      if (data?.success && data.estimate) {
+        setEstimate(data.estimate);
+      }
       setShowEstimation(true);
-    }, 2500);
+    } catch (error) {
+      console.warn('[PostJob] AI estimate fallback:', error?.message);
+      setShowEstimation(true);
+    } finally {
+      setIsEstimating(false);
+    }
   };
 
   const handlePostJob = async () => {
@@ -114,13 +144,15 @@ export default function PostJob({ route }) {
         categoryId: category,
         categoryName: selectedCategory?.name || 'General',
         description,
-        price: 750,
+        price: estimate?.estimatedTotal || 750,
+        estimatedDuration: estimate?.duration || '60 - 90 Minutes',
+        workerEstimatedEarning: estimate?.workerEstimatedEarning || 675,
         address: address,
         urgency,
         preferredTime,
-        media: mediaList.map(m => m.uri),
-        lat: 19.0760,
-        lng: 72.8777
+        media: mediaList.map(m => m.uploadData || m.uri),
+        lat: coords.lat,
+        lng: coords.lng
       };
       
       const response = await api.post('/jobs', payload);
@@ -153,13 +185,21 @@ export default function PostJob({ route }) {
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       allowsMultipleSelection: true,
-      quality: 0.8,
+      quality: 0.6,
+      base64: true,
     });
     if (!result.canceled && result.assets) {
-      const selected = result.assets.map(asset => ({
-        uri: asset.uri,
-        type: asset.type || (asset.uri.endsWith('.mp4') || asset.uri.endsWith('.mov') ? 'video' : 'image')
-      }));
+      const selected = result.assets.map(asset => {
+        const isVideo = asset.type === 'video' || asset.uri.endsWith('.mp4') || asset.uri.endsWith('.mov');
+        const uploadData = !isVideo && asset.base64
+          ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`
+          : asset.uri;
+        return {
+          uri: asset.uri,
+          uploadData,
+          type: asset.type || (isVideo ? 'video' : 'image'),
+        };
+      });
       setMediaList(prev => [...prev, ...selected].slice(0, 5));
     }
   };
@@ -331,33 +371,35 @@ export default function PostJob({ route }) {
                 <Text style={styles.aiBadgeTextLuxury}>AI MARKET ANALYSIS</Text>
               </View>
 
-              <Text style={styles.modalHeaderTitleLuxury}>Price Analysis</Text>
-              <Text style={styles.modalHeaderSubtitle}>Based on market rates for {selectedCategory?.name} in your area</Text>
+              <Text style={styles.modalHeaderTitleLuxury}>AI Work & Price Analysis</Text>
+              <Text style={styles.modalHeaderSubtitle}>
+                {estimate?.source === 'gemini' ? 'Powered by Gemini AI' : 'Market rate estimate'} for {selectedCategory?.name}
+              </Text>
 
               {/* Price Spectrum */}
               <View style={styles.spectrumContainer}>
                 <View style={styles.spectrumItem}>
                   <Text style={styles.spectrumLabel}>LOW</Text>
-                  <Text style={styles.spectrumPrice}>₹350-500</Text>
+                  <Text style={styles.spectrumPrice}>{estimate?.lowRange || '₹350-500'}</Text>
                 </View>
                 <View style={styles.spectrumSeparator} />
                 <View style={[styles.spectrumItem, styles.spectrumItemActive]}>
-                  <Text style={[styles.spectrumLabel, { color: '#0F172A' }]}>MEDIUM</Text>
-                  <Text style={[styles.spectrumPrice, { color: '#0F172A' }]}>₹600-900</Text>
+                  <Text style={[styles.spectrumLabel, { color: '#0F172A' }]}>FAIR</Text>
+                  <Text style={[styles.spectrumPrice, { color: '#0F172A' }]}>{estimate?.mediumRange || '₹600-900'}</Text>
                 </View>
                 <View style={styles.spectrumSeparator} />
                 <View style={styles.spectrumItem}>
                   <Text style={styles.spectrumLabel}>HIGH</Text>
-                  <Text style={styles.spectrumPrice}>₹1k-1.5k</Text>
+                  <Text style={styles.spectrumPrice}>{estimate?.highRange || '₹1k-1.5k'}</Text>
                 </View>
               </View>
 
               <View style={styles.estimationHero}>
                 <Text style={styles.estLabelLuxury}>ESTIMATED FAIR AVERAGE</Text>
-                <Text style={styles.estValueLuxury}>₹750</Text>
+                <Text style={styles.estValueLuxury}>₹{estimate?.estimatedTotal || 750}</Text>
                 <View style={styles.accuracyTag}>
                   <Sparkles size={12} color="#7C3AED" />
-                  <Text style={styles.accuracyText}>92% Price Certainty</Text>
+                  <Text style={styles.accuracyText}>{estimate?.certainty || 92}% Price Certainty</Text>
                 </View>
               </View>
 
@@ -366,17 +408,26 @@ export default function PostJob({ route }) {
                 <View style={styles.detailItemLuxury}>
                   <View style={[styles.detailIconBox, { backgroundColor: '#F0F9FF' }]}><Info size={16} color="#0369A1" /></View>
                   <View style={styles.detailTextContent}>
-                    <Text style={styles.detailLabelLuxury}>Complexity Note</Text>
-                    <Text style={styles.detailValueLuxury}>Standard maintenance detected</Text>
+                    <Text style={styles.detailLabelLuxury}>AI Complexity Note</Text>
+                    <Text style={styles.detailValueLuxury}>{estimate?.complexityNote || 'Standard maintenance detected'}</Text>
                   </View>
                 </View>
                 <View style={styles.detailItemLuxury}>
                   <View style={styles.detailIconBox}><Clock size={16} color="#64748B" /></View>
                   <View style={styles.detailTextContent}>
                     <Text style={styles.detailLabelLuxury}>Est. Duration</Text>
-                    <Text style={styles.detailValueLuxury}>60 - 90 Minutes</Text>
+                    <Text style={styles.detailValueLuxury}>{estimate?.duration || '60 - 90 Minutes'}</Text>
                   </View>
                 </View>
+                {Array.isArray(estimate?.recommendedTools) && estimate.recommendedTools.length > 0 && (
+                  <View style={styles.detailItemLuxury}>
+                    <View style={[styles.detailIconBox, { backgroundColor: '#ECFDF5' }]}><ShieldCheck size={16} color="#059669" /></View>
+                    <View style={styles.detailTextContent}>
+                      <Text style={styles.detailLabelLuxury}>Pro Brings / Required</Text>
+                      <Text style={styles.detailValueLuxury}>{estimate.recommendedTools.join(', ')}</Text>
+                    </View>
+                  </View>
+                )}
               </View>
 
               <View style={styles.modalActionsLuxury}>

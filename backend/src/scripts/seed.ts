@@ -41,6 +41,7 @@ async function main() {
     data: {
       name: 'Alice Smith',
       phone: '+919876543215',
+      location: 'Mysore, Karnataka',
       rating: 4.8,
     },
   });
@@ -185,13 +186,13 @@ async function main() {
       categoryId: 1,
       categoryName: 'Plumbing',
       description: 'Leakage in bathroom washbasin pipe',
-      status: JobStatus.COMPLETED,
+      status: JobStatus.CLOSED,
       price: 450.0,
       address: 'Sector 15, Vashi, Navi Mumbai',
       lat: 19.074,
       lng: 72.998,
       urgency: false,
-      currentStep: 4,
+      currentStep: 5,
       customerId: customerAlice.id,
       workerId: workerRajesh.id,
       createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago

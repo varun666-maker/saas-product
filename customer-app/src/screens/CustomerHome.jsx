@@ -162,15 +162,26 @@ export default function CustomerHome() {
     ]).start();
   }, []);
 
-  const activeJob = jobs.find(j => ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'PENDING_CUSTOMER_CONFIRMATION', 'COMPLETED'].includes(j.status));
+  const notifications = useSelector(state => state.notifications?.notifications || []);
+  const unreadNotifCount = notifications.filter(n => !n.read).length;
+  const activeJob = jobs.find(j => ['OPEN', 'ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'PENDING_CUSTOMER_CONFIRMATION', 'COMPLETED'].includes(j.status));
   const CANCEL_REASONS = [
     'Found another provider', 'Changed my mind',
     'Pricing is too high', 'Worker is not responding', 'Other',
   ];
 
-  const handleCancel = () => {
-    setShowCancelModal(false);
-    alert('Job cancellation request submitted');
+  const handleCancel = async () => {
+    try {
+      if (!activeJob?.id) return;
+      await api.post(`/jobs/${activeJob.id}/cancel`, {
+        reason: cancelReason || 'Customer cancelled',
+      });
+      setShowCancelModal(false);
+      await fetchCustomerJobs();
+    } catch (error) {
+      setShowCancelModal(false);
+      alert(error?.response?.data?.message || 'Could not cancel this job. Please try again.');
+    }
   };
 
   function ActiveJobCard({ job }) {
@@ -192,7 +203,7 @@ export default function CustomerHome() {
               <View style={styles.activeJobInfo}>
                 <Text style={styles.activeJobDesc} numberOfLines={1}>{job.description}</Text>
                 <Text style={styles.activeJobWorker}>
-                  {job.worker?.name || 'Pro Worker'} · {job.category}
+                  {job.worker?.name || 'Matching nearby pros...'} · {job.categoryName || job.category}
                 </Text>
               </View>
               <PulseIndicator />
@@ -236,11 +247,11 @@ export default function CustomerHome() {
               </View>
               <TouchableOpacity
                 style={styles.locationRow}
-                onPress={() => alert('Change Location Coming Soon')}
+                onPress={() => navigation.navigate('CustomerProfile')}
                 activeOpacity={0.7}
               >
                 <MapPin size={11} color="#2563EB" />
-                <Text style={styles.locationText} numberOfLines={1}>{user?.location || '123 Premium Villa, Downtown'}</Text>
+                <Text style={styles.locationText} numberOfLines={1}>{user?.location || 'Set your home address'}</Text>
                 <ChevronRight size={12} color="#94A3B8" />
               </TouchableOpacity>
             </View>
@@ -252,7 +263,7 @@ export default function CustomerHome() {
             onPress={() => navigation.navigate('Notifications')}
           >
             <Bell size={20} color="#0F172A" strokeWidth={2} />
-            <View style={styles.notifDot} />
+            {unreadNotifCount > 0 && <View style={styles.notifDot} />}
           </TouchableOpacity>
         }
       />
@@ -266,12 +277,12 @@ export default function CustomerHome() {
             <View style={styles.heroGlow2} />
             <View style={styles.emotionBadge}>
               <Heart size={11} color="#F43F5E" fill="#F43F5E" />
-              <Text style={styles.emotionText}>Trusted by 50,000+ homes</Text>
+              <Text style={styles.emotionText}>Service Connect • Trusted by 50,000+ homes</Text>
             </View>
             <Text style={styles.heroTitleMain}>Peace of Mind,</Text>
-            <Text style={styles.heroTitleSub}>One Tap Away.</Text>
+            <Text style={styles.heroTitleSub}>Right At Your Doorstep.</Text>
             <Text style={styles.heroSubtitle}>
-              Verified professionals for every repair, maintenance & more.
+              AI-transparent pricing, KYC-verified pros & live GPS tracking from booking to completion.
             </Text>
             <TouchableOpacity
               style={styles.heroButton}
@@ -338,8 +349,8 @@ export default function CustomerHome() {
           <View style={styles.trustFooter}>
             <ShieldCheck size={22} color="#059669" />
             <View style={styles.trustTextBlock}>
-              <Text style={styles.trustFooterTitle}>SafeHome Guarantee</Text>
-              <Text style={styles.trustFooterSub}>Verified Professionals · Secure Payments · 24/7 Support</Text>
+              <Text style={styles.trustFooterTitle}>Service Connect Guarantee</Text>
+              <Text style={styles.trustFooterSub}>Verified Professionals · Razorpay Protected · 24/7 Support</Text>
             </View>
           </View>
 

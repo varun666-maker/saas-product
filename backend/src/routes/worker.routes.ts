@@ -13,7 +13,10 @@ router.put('/profile', workerController.updateProfile);
 router.post('/availability', workerController.toggleAvailability);
 router.post('/kyc', workerController.uploadKyc);
 router.get('/wallet', workerController.getWallet);
+router.post('/wallet/withdraw', workerController.withdrawWallet);
 router.post('/location', workerController.updateLocation);
 router.get('/suppliers', workerController.listSuppliers);
+router.get('/nearby-stores', workerController.getNearbyStores);
+router.get('/insights', workerController.getInsights);
 
 export default router;

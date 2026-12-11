@@ -46,14 +46,20 @@ export default function WorkerPayment() {
         profilePicBase64 = await getBase64(params.selfiePhoto);
       }
 
-      // 1. Update worker profile (name, category, experience, skills, profilePicBase64, address)
+      const parsedRadius =
+        params.radius === 'Anywhere'
+          ? 0
+          : parseInt(String(params.radius || '15'), 10) || 15;
+
+      // 1. Update worker profile (name, category, experience, skills, profilePicBase64, address, serviceRadiusKm)
       await api.put('/workers/profile', {
         name: params.name,
         category: params.category,
         experience: params.experience,
         skills: params.skills,
         profilePicBase64,
-        address: params.address
+        address: params.address,
+        serviceRadiusKm: parsedRadius
       });
 
       // 2. Update worker location if we detected coords

@@ -20,5 +20,8 @@ router.get('/disputes', adminController.listDisputes);
 router.post('/disputes/:id/resolve', adminController.resolveDispute);
 router.get('/suppliers', adminController.listSuppliers);
 router.post('/suppliers', adminController.addSupplier);
+router.get('/payments', adminController.listPayments);
+router.get('/feedback', adminController.listFeedback);
+router.get('/activity', adminController.listActivity);
 
 export default router;

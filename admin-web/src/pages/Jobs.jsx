@@ -49,7 +49,7 @@ export default function Jobs() {
       }
     } catch (error) {
       console.error('Error fetching jobs:', error);
-      toast.error('Error loading jobs from the backend');
+      toast.error(error.response?.data?.message || 'Error loading jobs from the backend');
     } finally {
       setIsLoading(false);
     }
@@ -80,7 +80,7 @@ export default function Jobs() {
       }
     } catch (error) {
       console.error('Error assigning worker:', error);
-      toast.error('Error assigning worker to job');
+      toast.error(error.response?.data?.message || 'Error assigning worker to job');
     }
   };
 

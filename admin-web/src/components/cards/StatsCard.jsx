@@ -1,6 +1,7 @@
 import React from 'react';
 
 export default function StatsCard({ title, value, icon: Icon, trend, trendValue, color = 'blue' }) {
+  const iconElement = React.createElement(Icon, { size: 24 });
   const colorClasses = {
     blue: 'bg-blue-50 text-blue-600',
     green: 'bg-green-50 text-green-600',
@@ -13,7 +14,7 @@ export default function StatsCard({ title, value, icon: Icon, trend, trendValue,
     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex items-center justify-between mb-4">
         <div className={`p-3 rounded-xl ${colorClasses[color]}`}>
-          <Icon size={24} />
+          {iconElement}
         </div>
         {trend && (
           <div className={`flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${

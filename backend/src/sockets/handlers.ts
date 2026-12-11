@@ -1,6 +1,8 @@
 import { Server, Socket } from 'socket.io';
 import prisma from '../services/prisma';
-import { SenderType } from '@prisma/client';
+import { JobStatus, SenderType } from '@prisma/client';
+import { sendNotification } from '../services/notification.service';
+import { estimateEtaMinutes, haversineDistanceKm } from '../utils/geo';
 
 export const registerSocketHandlers = (io: Server) => {
   io.on('connection', (socket: Socket) => {
@@ -89,18 +91,18 @@ export const registerSocketHandlers = (io: Server) => {
 
         if (job) {
           const recipientId = sender === 'CUSTOMER' ? job.workerId : job.customerId;
+          const recipientRole = sender === 'CUSTOMER' ? 'WORKER' : 'CUSTOMER';
           const senderName = sender === 'CUSTOMER' ? (job.customer?.name || 'Customer') : (job.worker?.name || 'Worker');
           if (recipientId) {
-            io.to(`user_${recipientId}`).emit('notification', {
-              id: message.id,
+            await sendNotification(io, {
+              userId: recipientId,
+              role: recipientRole,
               type: 'CHAT',
               title: `Message from ${senderName}`,
               message: text,
-              jobId: jobId,
-              senderName: senderName,
-              createdAt: message.createdAt
+              jobId,
+              senderName,
             });
-            console.log(`[Socket.io] Realtime notification emitted to user_${recipientId}`);
           }
         }
       } catch (error) {
@@ -109,7 +111,7 @@ export const registerSocketHandlers = (io: Server) => {
     });
 
     /**
-     * Live worker location updates
+     * Live worker location updates with automatic geofencing status progression
      */
     socket.on('update_location', async (data: { 
       workerId: string, 
@@ -121,7 +123,7 @@ export const registerSocketHandlers = (io: Server) => {
       if (!workerId || lat === undefined || lng === undefined) return;
 
       try {
-        // Update database
+        // Update worker's latest coordinates
         await prisma.worker.update({
           where: { id: workerId },
           data: {
@@ -130,11 +132,89 @@ export const registerSocketHandlers = (io: Server) => {
           }
         });
 
-        // Broadcast location update
         if (jobId) {
-          io.to(`job_${jobId}`).emit('location_update', { lat, lng });
+          const job = await prisma.job.findUnique({
+            where: { id: jobId },
+            include: { worker: { select: { name: true } } },
+          });
+
+          let distanceKm: number | null = null;
+          let etaMinutes: number | null = null;
+
+          if (job && job.lat != null && job.lng != null) {
+            distanceKm = haversineDistanceKm(lat, lng, job.lat, job.lng);
+            etaMinutes = estimateEtaMinutes(distanceKm);
+
+            // Auto-transition straight to WORK_STARTED ("Work In Progress") when within 250m of customer
+            if (
+              (job.status === JobStatus.ACCEPTED || job.status === JobStatus.ON_THE_WAY) &&
+              distanceKm <= 0.25
+            ) {
+              const updated = await prisma.job.update({
+                where: { id: jobId },
+                data: {
+                  status: JobStatus.WORK_STARTED,
+                  currentStep: 3,
+                  timeline: { create: { status: 'Work In Progress' } },
+                },
+              });
+              const statusPayload = {
+                jobId,
+                status: updated.status,
+                currentStep: updated.currentStep,
+              };
+              io.to(`job_${jobId}`).emit('job_status_update', statusPayload);
+              io.to(`user_${workerId}`).emit('job_status_update', statusPayload);
+              if (job.customerId) {
+                io.to(`user_${job.customerId}`).emit('job_status_update', statusPayload);
+                await sendNotification(io, {
+                  userId: job.customerId,
+                  role: 'CUSTOMER',
+                  type: 'STATUS_CHANGE',
+                  title: 'Professional Arrived — Work In Progress',
+                  message: `${job.worker?.name || 'Your pro'} has reached your location and started work.`,
+                  jobId,
+                });
+              }
+            } else if (job.status === JobStatus.ACCEPTED) {
+              // Auto-transition ACCEPTED -> ON_THE_WAY as soon as live GPS starts streaming
+              const updated = await prisma.job.update({
+                where: { id: jobId },
+                data: {
+                  status: JobStatus.ON_THE_WAY,
+                  currentStep: 2,
+                  timeline: { create: { status: 'Worker En Route' } },
+                },
+              });
+              const statusPayload = {
+                jobId,
+                status: updated.status,
+                currentStep: updated.currentStep,
+              };
+              io.to(`job_${jobId}`).emit('job_status_update', statusPayload);
+              io.to(`user_${workerId}`).emit('job_status_update', statusPayload);
+              if (job.customerId) {
+                io.to(`user_${job.customerId}`).emit('job_status_update', statusPayload);
+                await sendNotification(io, {
+                  userId: job.customerId,
+                  role: 'CUSTOMER',
+                  type: 'STATUS_CHANGE',
+                  title: 'Professional On The Way',
+                  message: `${job.worker?.name || 'Your pro'} is heading to your home (${distanceKm.toFixed(1)} km away).`,
+                  jobId,
+                });
+              }
+            }
+          }
+
+          io.to(`job_${jobId}`).emit('location_update', {
+            workerId,
+            lat,
+            lng,
+            distanceKm,
+            etaMinutes,
+          });
         } else {
-          // Broadcast to admin dashboard or generic mapping handlers
           io.emit('global_worker_location', { workerId, lat, lng });
         }
       } catch (error) {
@@ -175,14 +255,24 @@ export const registerSocketHandlers = (io: Server) => {
         });
 
         // Emit the bill details to the customer so they can navigate to ConfirmPayment
+        const billPayload = {
+          jobId,
+          serviceCharge,
+          visitCharge,
+          partsAmount,
+          paymentMethod,
+          total,
+        };
+        io.to(`job_${jobId}`).emit('bill_ready', billPayload);
         if (updatedJob.customerId) {
-          io.to(`user_${updatedJob.customerId}`).emit('bill_ready', {
+          io.to(`user_${updatedJob.customerId}`).emit('bill_ready', billPayload);
+          await sendNotification(io, {
+            userId: updatedJob.customerId,
+            role: 'CUSTOMER',
+            type: 'STATUS_CHANGE',
+            title: 'Final Bill Ready',
+            message: `Your final bill of ₹${total} is ready. Tap to pay securely.`,
             jobId,
-            serviceCharge,
-            visitCharge,
-            partsAmount,
-            paymentMethod,
-            total
           });
           console.log(`[Socket.io] bill_ready emitted to customer ${updatedJob.customerId}`);
         }

@@ -26,6 +26,7 @@ enum JobStatus {
   WORK_STARTED
   PENDING_CUSTOMER_CONFIRMATION
   COMPLETED
+  CANCELLED
   CLOSED
 }
 
@@ -50,10 +51,11 @@ model Customer {
   phone        String    @unique
   profilePic   String?
   rating       Float     @default(0.0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  jobs         Job[]
-  location     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  jobs          Job[]
+  location      String?
+  expoPushToken String?
 }
 
 model Worker {
@@ -69,9 +71,11 @@ model Worker {
   skills        String[]     // Array of sub-skills
   isAvailable   Boolean      @default(false)
   socketId      String?      // Dynamic websocket session reference
-  lastLat       Float?
-  lastLng       Float?
-  address       String?
+  lastLat         Float?
+  lastLng         Float?
+  address         String?
+  serviceRadiusKm Int          @default(15)
+  expoPushToken   String?
   wallet        Wallet?
   kycDoc        WorkerKYC?
   jobs          Job[]
@@ -104,9 +108,12 @@ model Job {
   address       String
   lat           Float?
   lng           Float?
-  urgency       Boolean       @default(false)
-  preferredTime String?
-  media         String[]
+  urgency                Boolean       @default(false)
+  preferredTime          String?
+  estimatedDuration      String?
+  workerEstimatedEarning Float?
+  media                  String[]
+  rejectedWorkerIds String[] @default([])
   currentStep   Int           @default(0) // Matches front-end timeline steps [0..4]
   customerId    String
   customer      Customer      @relation(fields: [customerId], references: [id])
@@ -139,13 +146,17 @@ model ChatMessage {
 }
 
 model Payment {
-  id            String   @id @default(uuid())
-  jobId         String
-  job           Job      @relation(fields: [jobId], references: [id])
-  amount        Float
-  status        String   // E.g. "PENDING", "COMPLETED", "FAILED"
-  transactionId String?  @unique
-  createdAt     DateTime @default(now())
+  id               String   @id @default(uuid())
+  jobId            String
+  job              Job      @relation(fields: [jobId], references: [id])
+  amount           Float
+  method           String   @default("UPI")
+  status           String   // E.g. "PENDING", "COMPLETED", "FAILED"
+  transactionId    String?  @unique
+  gatewayOrderId   String?  @unique
+  gatewayPaymentId String?  @unique
+  gatewaySignature String?
+  createdAt        DateTime @default(now())
 }
 
 model Wallet {
@@ -173,6 +184,25 @@ model Supplier {
   category  String   // E.g., "Plumbing & Hardware"
   distance  String   // E.g., "1.2 km"
   discount  String   // E.g., "15% OFF"
+  address   String?
+  phone     String?
+  lat       Float?
+  lng       Float?
+}
+
+model Notification {
+  id         String     @id @default(uuid())
+  userId     String
+  role       SenderType
+  type       String     @default("STATUS_CHANGE")
+  title      String
+  message    String
+  jobId      String?
+  senderName String?
+  read       Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+
+  @@index([userId, role, createdAt])
 }
 
 model Dispute {

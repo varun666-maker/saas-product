@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 const SOCKET_URL = Platform.OS === 'web'
   ? 'http://localhost:5000'
-  : 'http://10.133.184.244:5000';
+  : 'http://10.143.131.244:5000';
 
 let socket = null;
 

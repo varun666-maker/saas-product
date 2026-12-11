@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, ImageBackground, TouchableOpacity, Animated,
+  View, StyleSheet, Image, ImageBackground, TouchableOpacity, Animated,
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { Heart, ShieldCheck, Sparkles, ArrowRight, Star } from 'lucide-react-native';
@@ -42,16 +42,21 @@ export default function Welcome() {
             { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
           ]}
         >
+          {/* Brand Logo */}
+          <View style={{ backgroundColor: '#FFF', alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, marginBottom: 14 }}>
+            <Image source={require('../../assets/service-connect-logo.png')} style={{ width: 130, height: 42 }} resizeMode="contain" />
+          </View>
+
           {/* Badge */}
           <View style={styles.taglineBox}>
             <Star size={12} color="#F59E0B" fill="#F59E0B" />
-            <Text style={styles.tagline}>TRUSTED BY 50,000+ HOMES</Text>
+            <Text style={styles.tagline}>SERVICE CONNECT • TRUSTED BY 50,000+ HOMES</Text>
           </View>
 
           {/* Headline */}
           <Text style={styles.title}>{'Your Home,\nOur Precious Care.'}</Text>
           <Text style={styles.subtitle}>
-            The city's finest, most trusted professionals delivered to your doorstep — instantly.
+            Trusted local specialists, transparent AI pricing, and live doorstep tracking — all in one tap.
           </Text>
 
           {/* Feature pills */}

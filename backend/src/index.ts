@@ -14,6 +14,8 @@ import workerRoutes from './routes/worker.routes';
 import customerRoutes from './routes/customer.routes';
 import jobRoutes from './routes/job.routes';
 import adminRoutes from './routes/admin.routes';
+import notificationRoutes from './routes/notification.routes';
+import paymentRoutes from './routes/payment.routes';
 
 const app = express();
 const server = http.createServer(app);
@@ -36,12 +38,12 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/', (req, res) => {
-  res.status(200).send('HomeServ API Server is running. Access API endpoints at /api/...');
+  res.status(200).send('Service Connect API Server is running. Access API endpoints at /api/...');
 });
 
 // Health Check
 app.get('/health', (req, res) => {
-  res.status(200).json({ success: true, message: 'HomeServ API Server is active' });
+  res.status(200).json({ success: true, message: 'Service Connect API Server is active' });
 });
 
 // Mount Routes
@@ -50,6 +52,8 @@ app.use('/api/workers', workerRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Register WebSockets listeners
 registerSocketHandlers(io);
@@ -61,7 +65,7 @@ app.use(errorMiddleware);
 const PORT = config.port;
 server.listen(PORT, () => {
   console.log(`\n======================================================`);
-  console.log(`🚀 HomeServ Backend API server running on port: ${PORT}`);
+  console.log(`🚀 Service Connect Backend API server running on port: ${PORT}`);
   console.log(`🔧 Local uploads accessible at: http://localhost:${PORT}/uploads`);
   console.log(`📡 WebSocket Gateway ready and active`);
   console.log(`======================================================\n`);

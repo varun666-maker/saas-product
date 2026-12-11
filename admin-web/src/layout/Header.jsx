@@ -34,7 +34,7 @@ export default function Header({ onMenuClick }) {
         </button>
         <div className="h-8 w-px bg-gray-200 mx-1 sm:mx-2"></div>
         <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-gray-700 hidden md:inline-block">Admin Panel</span>
+          <span className="text-sm font-medium text-gray-700 hidden md:inline-block">Service Connect Admin</span>
           <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold ring-4 ring-blue-50">
             A
           </div>

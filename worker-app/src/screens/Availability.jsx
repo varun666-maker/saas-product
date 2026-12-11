@@ -23,7 +23,7 @@ const ICONS = {
 export default function Availability() {
   const navigation = useNavigation();
   const [isOnline, setIsOnline] = useState(false);
-  const [radius, setRadius] = useState(5);
+  const [radius, setRadius] = useState(15);
   const [selectedCategories, setSelectedCategories] = useState([1, 2, 3]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -35,6 +35,9 @@ export default function Availability() {
       const data = res.data || res;
       if (res.success || res.data?.success) {
         setIsOnline(data.worker.isAvailable);
+        if (data.worker.serviceRadiusKm !== undefined && data.worker.serviceRadiusKm !== null) {
+          setRadius(data.worker.serviceRadiusKm);
+        }
       }
     } catch (e) {
       console.error("Error fetching availability:", e);
@@ -55,8 +58,14 @@ export default function Availability() {
     setIsSaving(true);
     try {
       const valueToSave = newVal !== undefined ? newVal : isOnline;
-      await api.post('/workers/availability', { isAvailable: valueToSave });
-      Alert.alert("Success", `Operational settings saved. You are now ${valueToSave ? 'online' : 'offline'}.`);
+      await api.post('/workers/availability', {
+        isAvailable: valueToSave,
+        serviceRadiusKm: radius,
+      });
+      Alert.alert(
+        "Success",
+        `Settings saved! Status: ${valueToSave ? 'Online' : 'Offline'} • Coverage: ${radius === 0 ? 'Any Distance' : `${radius} km`}.`
+      );
     } catch (error) {
       console.error("Error toggling availability:", error);
       Alert.alert("Error", "Failed to update availability. Please try again.");
@@ -153,20 +162,35 @@ export default function Availability() {
               <MapPin size={20} color="#2563EB" />
               <Text style={styles.radiusMainTitle}>Operating Radius</Text>
             </View>
-            <Text style={styles.radiusValueLarge}>{radius} km</Text>
+            <Text style={styles.radiusValueLarge}>{radius === 0 ? 'Any' : `${radius} km`}</Text>
           </View>
-          
-          <View style={styles.sliderInteractiveArea}>
-            <View style={styles.trackBackground}>
-              <View style={[styles.trackHighlight, { width: `${(radius / 15) * 100}%` }]} />
-              <View style={[styles.customThumb, { left: `${(radius / 15) * 100}%` }]} />
-            </View>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 12 }}>
+            {[5, 10, 15, 25, 50, 0].map((km) => {
+              const active = radius === km;
+              return (
+                <TouchableOpacity
+                  key={km}
+                  onPress={() => setRadius(km)}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    backgroundColor: active ? '#2563EB' : '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: active ? '#2563EB' : '#E2E8F0',
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: active ? '#FFF' : '#475569' }}>
+                    {km === 0 ? 'Any Distance' : `${km} km`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-          
+
           <View style={styles.sliderInfoRow}>
-            <Text style={styles.sliderBoundText}>1 km</Text>
-            <Text style={styles.sliderHintText}>Wider radius = More leads</Text>
-            <Text style={styles.sliderBoundText}>15 km</Text>
+            <Text style={styles.sliderBoundText}>Orders beyond your radius require detail review</Text>
           </View>
         </Surface>
 

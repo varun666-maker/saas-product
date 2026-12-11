@@ -26,7 +26,7 @@ export default function Workers() {
       }
     } catch (error) {
       console.error('Error fetching workers:', error);
-      toast.error('Failed to load workers from the backend');
+      toast.error(error.response?.data?.message || 'Failed to load workers from the backend');
     } finally {
       setIsLoading(false);
     }
@@ -52,7 +52,7 @@ export default function Workers() {
       }
     } catch (error) {
       console.error('Error updating worker status:', error);
-      toast.error('Error updating worker status');
+      toast.error(error.response?.data?.message || 'Error updating worker status');
     }
   };
 
@@ -84,7 +84,7 @@ export default function Workers() {
       }
     } catch (error) {
       console.error('Error reviewing KYC:', error);
-      toast.error('Error submitting KYC review');
+      toast.error(error.response?.data?.message || 'Error submitting KYC review');
     }
   };
 

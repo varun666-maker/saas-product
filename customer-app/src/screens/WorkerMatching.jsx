@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, ScrollView, StyleSheet, TouchableOpacity,
-  ActivityIndicator, Animated,
+  ActivityIndicator, Animated, Alert,
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -190,10 +190,31 @@ export default function WorkerMatching() {
     }, 1200);
   };
 
+  const handleCancelRequest = async () => {
+    if (!jobId) {
+      navigation.navigate('HomeTab');
+      return;
+    }
+    try {
+      await api.post(`/jobs/${jobId}/cancel`, { reason: 'Cancelled during matching' });
+      navigation.navigate('HomeTab');
+    } catch (err) {
+      Alert.alert('Cancel Failed', err?.response?.data?.message || 'Could not cancel request.');
+    }
+  };
+
   return (
     <Layout>
       <Header title="Find Professional" showBack />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {jobId && (
+          <TouchableOpacity
+            onPress={handleCancelRequest}
+            style={{ alignSelf: 'flex-end', marginBottom: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>Cancel Request</Text>
+          </TouchableOpacity>
+        )}
         {isSearching ? (
           <View style={styles.loaderArea}>
             <View style={styles.radarContainer}>

@@ -5,16 +5,19 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
+import { useDispatch } from 'react-redux';
 import { ArrowRight, Briefcase, ShieldCheck, Star, LogIn, UserPlus } from 'lucide-react-native';
+import { login } from '../store/userSlice';
 import Layout from '../components/Layout';
 import Header from '../components/Header';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
 import styles from './WorkerLogin.styles';
-import api from '../services/api';
+import api, { setAuthToken } from '../services/api';
 
 export default function WorkerLogin() {
   const navigation = useNavigation();
+  const dispatch = useDispatch();
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [mode, setMode] = useState(null); // null = choose, 'login' | 'signup'
@@ -29,20 +32,43 @@ export default function WorkerLogin() {
   }, []);
 
   const handleContinue = async () => {
-    if (phone.length < 10) return;
+    const cleanDigits = phone.replace(/\D/g, '');
+    if (cleanDigits.length < 10) return;
+
     setIsLoading(true);
     try {
-      const formattedPhone = `+91${phone}`;
-      // Send OTP to the phone number
-      await api.post('/auth/send-otp', { phone: formattedPhone, role: 'worker', mode });
-      navigation.navigate('WorkerOTP', { phone, mode });
+      const formattedPhone = `+91${cleanDigits}`;
+      const res = await api.post('/auth/verify-otp', {
+        phone: formattedPhone,
+        code: '000000',
+        role: 'worker',
+        mode,
+      });
+      const data = res.data || res;
+      if (data?.success && data.token && data.user) {
+        const { token, user } = data;
+        setAuthToken(token);
+        dispatch(login(user));
+
+        if (user.status === 'ACTIVE') {
+          navigation.replace('MainTabs');
+        } else if (user.status === 'PENDING' && user.kycDoc) {
+          if (user.kycDoc.status === 'REJECTED') {
+            navigation.replace('WorkerKYC');
+          } else {
+            navigation.replace('WorkerPending');
+          }
+        } else {
+          navigation.navigate('WorkerBasicInfo');
+        }
+      } else {
+        Alert.alert('Sign In Failed', data?.message || 'Unable to continue. Please try again.');
+      }
     } catch (error) {
-      console.error('Error sending OTP:', error);
-      let title = 'Verification Failed';
-      
-      // Support standard response message, global error handler format, or Axios network error
+      console.error('Worker direct login error:', error);
+      let title = 'Sign In Failed';
       const backendMsg = error?.response?.data?.message || error?.response?.data?.error?.message;
-      let msg = backendMsg || error?.message || 'Failed to send OTP. Please try again.';
+      let msg = backendMsg || error?.message || 'Unable to connect to server. Please try again.';
       let isRedirectError = false;
 
       if (
@@ -98,7 +124,7 @@ export default function WorkerLogin() {
               <>
                 <Text style={styles.title}>Pro Portal</Text>
                 <Text style={styles.subtitle}>
-                  Join thousands of verified service professionals earning on SafeHome.
+                  Join thousands of verified service professionals earning on Service Connect.
                 </Text>
 
                 <TouchableOpacity
@@ -111,7 +137,7 @@ export default function WorkerLogin() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={modeStyles.btnTitle}>Login to My Account</Text>
-                    <Text style={modeStyles.btnSub}>I already have a SafeHome Pro account</Text>
+                    <Text style={modeStyles.btnSub}>I already have a Service Connect Pro account</Text>
                   </View>
                   <ArrowRight size={18} color="#FFF" />
                 </TouchableOpacity>
@@ -134,7 +160,7 @@ export default function WorkerLogin() {
                 {/* Trust badges */}
                 <View style={styles.trustRow}>
                   <ShieldCheck size={14} color="#10B981" />
-                  <Text style={styles.trustText}>256-bit encrypted · OTP verified · No password</Text>
+                  <Text style={styles.trustText}>256-bit encrypted · Instant access · No password</Text>
                 </View>
 
                 {/* Perks */}
@@ -193,7 +219,7 @@ export default function WorkerLogin() {
                 {/* Trust badges */}
                 <View style={styles.trustRow}>
                   <ShieldCheck size={14} color="#10B981" />
-                  <Text style={styles.trustText}>256-bit encrypted · OTP verified · No password</Text>
+                  <Text style={styles.trustText}>256-bit encrypted · Instant access · No password</Text>
                 </View>
 
                 <TouchableOpacity onPress={() => setMode(null)} style={{ alignSelf: 'center', marginTop: 12 }}>

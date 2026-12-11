@@ -233,8 +233,12 @@ export const adminController = {
     try {
       const { status } = req.query;
 
+      if (status && !Object.values(WorkerStatus).includes(String(status) as WorkerStatus)) {
+        return res.status(400).json({ success: false, message: 'Status must be PENDING, ACTIVE, or SUSPENDED' });
+      }
+
       const workers = await prisma.worker.findMany({
-        where: status ? { status: status as WorkerStatus } : {},
+        where: status ? { status: String(status) as WorkerStatus } : {},
         include: { kycDoc: true },
         orderBy: { createdAt: 'desc' }
       });
@@ -350,17 +354,20 @@ export const adminController = {
   async resolveDispute(req: Request, res: Response, next: NextFunction) {
     try {
       const disputeId = req.params.id;
-      const { adminNotes, status } = req.body; // status: 'RESOLVED' or other
+      const { adminNotes, status = 'RESOLVED' } = req.body;
 
-      if (!adminNotes) {
+      if (typeof adminNotes !== 'string' || !adminNotes.trim()) {
         return res.status(400).json({ success: false, message: 'Admin notes/remarks are required to resolve disputes' });
+      }
+      if (!['PENDING', 'RESOLVED'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be PENDING or RESOLVED' });
       }
 
       const updatedDispute = await prisma.dispute.update({
         where: { id: disputeId },
         data: {
           status: status || 'RESOLVED',
-          adminNotes
+          adminNotes: adminNotes.trim()
         }
       });
 
@@ -395,18 +402,20 @@ export const adminController = {
    */
   async addSupplier(req: Request, res: Response, next: NextFunction) {
     try {
-      const { name, category, distance, discount } = req.body;
+      const { name, category, distance, discount, address, phone } = req.body;
 
-      if (!name || !category || !discount) {
+      if (!name || !category || discount === undefined || discount === null || discount === '') {
         return res.status(400).json({ success: false, message: 'Name, Category, and Discount are required' });
       }
 
       const supplier = await prisma.supplier.create({
         data: {
-          name,
-          category,
-          distance: distance || '1.0 km',
-          discount: String(discount)
+          name: String(name).trim(),
+          category: String(category).trim(),
+          distance: distance ? String(distance).trim() : 'Not specified',
+          discount: String(discount),
+          address: address ? String(address).trim() : null,
+          phone: phone ? String(phone).trim() : null
         }
       });
 
@@ -427,15 +436,15 @@ export const adminController = {
   async updateWorkerStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const workerId = req.params.id;
-      const { status } = req.body; // 'ACTIVE' | 'PENDING' | 'SUSPENDED'
+      const status = typeof req.body.status === 'string' ? req.body.status.trim().toUpperCase() : '';
 
-      if (!status || !['ACTIVE', 'PENDING', 'SUSPENDED'].includes(status.toUpperCase())) {
+      if (!['ACTIVE', 'PENDING', 'SUSPENDED'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Valid status is required (ACTIVE, PENDING, SUSPENDED)' });
       }
 
       const updatedWorker = await prisma.worker.update({
         where: { id: workerId },
-        data: { status: status.toUpperCase() as WorkerStatus }
+        data: { status: status as WorkerStatus }
       });
 
       return res.status(200).json({
@@ -460,28 +469,31 @@ export const adminController = {
         return res.status(400).json({ success: false, message: 'Name, phone, and category are required' });
       }
 
-      const existingWorker = await prisma.worker.findUnique({
-        where: { phone }
-      });
+      const workerStatus = typeof status === 'string' ? status.trim().toUpperCase() : 'ACTIVE';
+      const workerExperience = experience === undefined || experience === '' ? 0 : Number(experience);
+      if (!Object.values(WorkerStatus).includes(workerStatus as WorkerStatus)) {
+        return res.status(400).json({ success: false, message: 'Status must be PENDING, ACTIVE, or SUSPENDED' });
+      }
+      if (!Number.isInteger(workerExperience) || workerExperience < 0) {
+        return res.status(400).json({ success: false, message: 'Experience must be a non-negative whole number' });
+      }
+
+      const cleanPhone = String(phone).trim();
+      const existingWorker = await prisma.worker.findUnique({ where: { phone: cleanPhone } });
       if (existingWorker) {
         return res.status(400).json({ success: false, message: 'Worker with this phone number already exists' });
       }
 
       const worker = await prisma.worker.create({
         data: {
-          name,
-          phone,
-          category,
-          experience: experience ? parseInt(experience) : 0,
-          status: (status?.toUpperCase() || 'ACTIVE') as WorkerStatus
-        }
-      });
-
-      await prisma.wallet.create({
-        data: {
-          workerId: worker.id,
-          balance: 0.0
-        }
+          name: String(name).trim(),
+          phone: cleanPhone,
+          category: String(category).trim(),
+          experience: workerExperience,
+          status: workerStatus as WorkerStatus,
+          wallet: { create: { balance: 0 } }
+        },
+        include: { wallet: true }
       });
 
       return res.status(201).json({
@@ -540,6 +552,12 @@ export const adminController = {
       if (!worker) {
         return res.status(404).json({ success: false, message: 'Worker not found' });
       }
+      if (worker.status !== WorkerStatus.ACTIVE) {
+        return res.status(400).json({ success: false, message: 'Only active workers can be assigned to jobs' });
+      }
+      if (job.status !== 'OPEN') {
+        return res.status(400).json({ success: false, message: 'Only open jobs can be assigned' });
+      }
 
       const updatedJob = await prisma.job.update({
         where: { id: jobId },
@@ -564,6 +582,79 @@ export const adminController = {
         message: 'Worker assigned successfully',
         job: updatedJob
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /** Read payment records for the admin ledger. */
+  async listPayments(req: Request, res: Response, next: NextFunction) {
+    try {
+      const payments = await prisma.payment.findMany({
+        include: {
+          job: {
+            select: {
+              id: true,
+              categoryName: true,
+              worker: { select: { id: true, name: true } }
+            }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      });
+      const wallets = await prisma.wallet.findMany({
+        select: { workerId: true, balance: true, worker: { select: { name: true } } },
+        orderBy: { updatedAt: 'desc' }
+      });
+      return res.status(200).json({ success: true, payments, wallets });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /** Read submitted customer ratings and comments for moderation review. */
+  async listFeedback(req: Request, res: Response, next: NextFunction) {
+    try {
+      const feedback = await prisma.feedback.findMany({
+        include: {
+          job: {
+            select: {
+              id: true,
+              categoryName: true,
+              worker: { select: { id: true, name: true } }
+            }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      });
+      return res.status(200).json({ success: true, feedback });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /** Build a read-only activity feed from persisted marketplace records. */
+  async listActivity(req: Request, res: Response, next: NextFunction) {
+    try {
+      const [workers, jobs, disputes, payments] = await Promise.all([
+        prisma.worker.findMany({ take: 20, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, createdAt: true, status: true } }),
+        prisma.job.findMany({ take: 20, orderBy: { updatedAt: 'desc' }, include: { worker: { select: { name: true } } } }),
+        prisma.dispute.findMany({ take: 20, orderBy: { createdAt: 'desc' }, include: { job: { select: { customer: { select: { name: true } } } } } }),
+        prisma.payment.findMany({ take: 20, orderBy: { createdAt: 'desc' }, include: { job: { select: { id: true, worker: { select: { name: true } } } } } })
+      ]);
+
+      const activities = [
+        ...workers.map((worker) => ({ id: `worker-${worker.id}`, type: 'registration', user: worker.name, action: 'registered as a worker', createdAt: worker.createdAt })),
+        ...jobs.map((job) => ({ id: `job-${job.id}`, type: 'job', user: `Job #${job.id.slice(-6)}`, action: `${job.status.toLowerCase().replaceAll('_', ' ')}${job.worker?.name ? ` with ${job.worker.name}` : ''}`, createdAt: job.updatedAt })),
+        ...disputes.map((dispute) => ({ id: `dispute-${dispute.id}`, type: 'dispute', user: dispute.job.customer.name, action: `raised a dispute: ${dispute.reason}`, createdAt: dispute.createdAt })),
+        ...payments.map((payment) => ({ id: `payment-${payment.id}`, type: 'payment', user: payment.job.worker?.name || `Job #${payment.job.id.slice(-6)}`, action: `payment ${payment.status.toLowerCase()} (${payment.method})`, createdAt: payment.createdAt }))
+      ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50).map((activity) => {
+        const minutes = Math.max(0, Math.floor((Date.now() - activity.createdAt.getTime()) / 60000));
+        const time = minutes < 1 ? 'Just now' : minutes < 60 ? `${minutes} min${minutes === 1 ? '' : 's'} ago` : `${Math.floor(minutes / 60)} hour${Math.floor(minutes / 60) === 1 ? '' : 's'} ago`;
+        return { ...activity, time };
+      });
+
+      return res.status(200).json({ success: true, activities });
     } catch (error) {
       next(error);
     }

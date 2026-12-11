@@ -4,7 +4,7 @@ import { Text } from 'react-native-paper';
 import { Bell, MessageSquare, Briefcase, X } from 'lucide-react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { getSocket } from '../services/socket';
-import { addNotification } from '../store/notificationSlice';
+import { addNotification, setNotifications } from '../store/notificationSlice';
 import { navigationRef } from '../navigation/AppNavigator';
 import api from '../services/api';
 import { login } from '../store/userSlice';
@@ -45,13 +45,23 @@ export default function InAppNotificationBanner() {
 
       const socket = getSocket();
 
+      // Hydrate persisted notifications from backend
+      try {
+        const notiRes = await api.get('/notifications');
+        const notiData = notiRes.data || notiRes;
+        if (active && notiData?.success && Array.isArray(notiData.notifications)) {
+          dispatch(setNotifications(notiData.notifications));
+        }
+      } catch (e) {
+        console.warn('[InAppNotificationBanner] Notification hydration skipped:', e.message);
+      }
+
       // Register user globally on socket
       socket.emit('register', { userId: currentUserId, role: 'customer' });
 
-      // Listen for notification events
-      socket.on('notification', (data) => {
+      const handleNotif = (data) => {
         console.log('[Socket.io] Received notification:', data);
-        
+
         // Vibrate device
         Vibration.vibrate(100);
 
@@ -69,7 +79,11 @@ export default function InAppNotificationBanner() {
 
         // Show in-app banner
         showBanner(data);
-      });
+      };
+
+      // Listen for notification events
+      socket.off('notification');
+      socket.on('notification', handleNotif);
     };
 
     initializeSocket();
