@@ -1,15 +1,79 @@
 import { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
 import prisma from '../services/prisma';
 import { JobStatus, SenderType } from '@prisma/client';
+import { config } from '../config';
+import { estimateJobWithAI } from '../services/ai.service';
+import { sendNotification } from '../services/notification.service';
+import { estimateEtaMinutes, geocodeAddress, haversineDistanceKm } from '../utils/geo';
+
+function saveJobMediaItems(media: unknown): string[] {
+  if (!Array.isArray(media)) return [];
+  const uploadsDir = path.join(__dirname, '../../uploads');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+
+  return media
+    .slice(0, 5)
+    .map((item, idx) => {
+      if (typeof item !== 'string' || !item) return null;
+      const match = item.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (match) {
+        const ext = match[1].includes('png') ? 'png' : 'jpg';
+        const fileName = `job_${Date.now()}_${idx}.${ext}`;
+        fs.writeFileSync(path.join(uploadsDir, fileName), match[2], 'base64');
+        return `/uploads/${fileName}`;
+      }
+      return item;
+    })
+    .filter((v): v is string => Boolean(v));
+}
 
 export const jobController = {
+  /**
+   * AI Job Cost, Duration & Worker Earnings Estimation
+   * POST /api/jobs/estimate
+   */
+  async estimateJob(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { categoryName, description, urgency, address } = req.body;
+      if (!categoryName || !description) {
+        return res.status(400).json({ success: false, message: 'categoryName and description are required' });
+      }
+      const estimate = await estimateJobWithAI({
+        categoryName,
+        description,
+        urgency: !!urgency,
+        address,
+      });
+      return res.status(200).json({ success: true, estimate });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   /**
    * Post a new service request (Job)
    * POST /api/jobs
    */
   async postJob(req: Request, res: Response, next: NextFunction) {
     try {
-      const { categoryId, categoryName, description, price, address, lat, lng, urgency, preferredTime, media } = req.body;
+      const {
+        categoryId,
+        categoryName,
+        description,
+        price,
+        estimatedDuration,
+        workerEstimatedEarning,
+        address,
+        lat,
+        lng,
+        urgency,
+        preferredTime,
+        media,
+      } = req.body;
       const customerId = req.user?.userId;
 
       if (!categoryName || !description || !address) {
@@ -46,18 +110,44 @@ export const jobController = {
         }
       }
 
+      const parsedPrice = price ? parseFloat(price) : null;
+      const computedWorkerEarning = workerEstimatedEarning
+        ? parseFloat(workerEstimatedEarning)
+        : parsedPrice
+          ? Math.max(Math.round(parsedPrice * (1 - config.platformCommissionPercent / 100)), 150)
+          : null;
+
+      let resolvedLat = lat ? parseFloat(lat) : null;
+      let resolvedLng = lng ? parseFloat(lng) : null;
+      const isStaleMumbaiDefault =
+        resolvedLat !== null &&
+        resolvedLng !== null &&
+        Math.abs(resolvedLat - 19.076) < 0.002 &&
+        Math.abs(resolvedLng - 72.8777) < 0.002 &&
+        !address.toLowerCase().includes('mumbai');
+
+      if (resolvedLat === null || resolvedLng === null || isStaleMumbaiDefault) {
+        const geocoded = await geocodeAddress(address);
+        if (geocoded) {
+          resolvedLat = geocoded.lat;
+          resolvedLng = geocoded.lng;
+        }
+      }
+
       const job = await prisma.job.create({
         data: {
           categoryId: categoryId ? parseInt(categoryId) : 1,
           categoryName,
           description,
-          price: price ? parseFloat(price) : null,
+          price: parsedPrice,
+          estimatedDuration: estimatedDuration || null,
+          workerEstimatedEarning: computedWorkerEarning,
           address,
-          lat: lat ? parseFloat(lat) : null,
-          lng: lng ? parseFloat(lng) : null,
+          lat: resolvedLat,
+          lng: resolvedLng,
           urgency: !!urgency,
           preferredTime: preferredTime || null,
-          media: Array.isArray(media) ? media : [],
+          media: saveJobMediaItems(media),
           currentStep: 0,
           status: JobStatus.OPEN,
           customerId: actualCustomerId!,
@@ -68,7 +158,8 @@ export const jobController = {
           }
         },
         include: {
-          timeline: true
+          timeline: true,
+          customer: { select: { name: true, phone: true, rating: true } }
         }
       });
 
@@ -83,20 +174,23 @@ export const jobController = {
         select: { id: true }
       });
 
-      // Emit new job notification to matching workers
+      // Emit real-time new job event & persist notifications for matching workers
       const io = req.app.get('io');
-      if (io) {
-        matchingWorkers.forEach((worker) => {
-          io.to(`user_${worker.id}`).emit('notification', {
-            id: `newjob-${job.id}-${Date.now()}`,
+      await Promise.all(
+        matchingWorkers.map(async (worker) => {
+          if (io) {
+            io.to(`user_${worker.id}`).emit('new_job', job);
+          }
+          await sendNotification(io, {
+            userId: worker.id,
+            role: 'WORKER',
             type: 'NEW_JOB',
-            title: 'New Job Available!',
-            message: `A new ${categoryName} job is available in your area. Tap to accept!`,
+            title: `New ${categoryName} Job!`,
+            message: `${description.slice(0, 70)} — Est. earn ₹${computedWorkerEarning || parsedPrice || 650}`,
             jobId: job.id,
-            createdAt: new Date()
           });
-        });
-      }
+        })
+      );
 
       return res.status(201).json({
         success: true,
@@ -132,12 +226,18 @@ export const jobController = {
           categoryName: {
             equals: worker.category,
             mode: 'insensitive'
-          }
+          },
+          NOT: {
+            rejectedWorkerIds: {
+              has: workerId,
+            },
+          },
         },
         include: {
           customer: {
             select: {
               name: true,
+              phone: true,
               rating: true
             }
           }
@@ -147,7 +247,36 @@ export const jobController = {
         }
       });
 
-      return res.status(200).json({ success: true, feed: openJobs });
+      const enrichedFeed = openJobs.map((job) => {
+        const distanceKm =
+          worker.lastLat != null && worker.lastLng != null && job.lat != null && job.lng != null
+            ? haversineDistanceKm(worker.lastLat, worker.lastLng, job.lat, job.lng)
+            : null;
+        const etaMinutes = distanceKm !== null ? estimateEtaMinutes(distanceKm) : null;
+        const isLongDistance =
+          distanceKm !== null && worker.serviceRadiusKm > 0 && distanceKm > worker.serviceRadiusKm;
+        const estEarning =
+          job.workerEstimatedEarning ??
+          (job.price ? Math.max(Math.round(job.price * (1 - config.platformCommissionPercent / 100)), 150) : 650);
+
+        return {
+          ...job,
+          distanceKm,
+          etaMinutes,
+          isLongDistance,
+          workerEstimatedEarning: estEarning,
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        workerRadiusKm: worker.serviceRadiusKm,
+        workerLocation:
+          worker.lastLat != null && worker.lastLng != null
+            ? { lat: worker.lastLat, lng: worker.lastLng }
+            : null,
+        feed: enrichedFeed,
+      });
     } catch (error) {
       next(error);
     }
@@ -156,6 +285,114 @@ export const jobController = {
   /**
    * Accept an open job
    * POST /api/jobs/:id/accept
+   */
+  async rejectJob(req: Request, res: Response, next: NextFunction) {
+    try {
+      const jobId = req.params.id;
+      const workerId = req.user?.userId;
+      const { reason } = req.body;
+
+      const job = await prisma.job.findUnique({ where: { id: jobId } });
+      if (!job) {
+        return res.status(404).json({ success: false, message: 'Job not found' });
+      }
+      if (job.status !== JobStatus.OPEN) {
+        return res.status(400).json({ success: false, message: 'This job is no longer available' });
+      }
+
+      await prisma.job.update({
+        where: { id: jobId },
+        data: {
+          rejectedWorkerIds: {
+            push: workerId!,
+          },
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Job rejected',
+        reason: reason || null,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
+   * Cancel an active or open customer job
+   * POST /api/jobs/:id/cancel
+   */
+  async cancelJob(req: Request, res: Response, next: NextFunction) {
+    try {
+      const jobId = req.params.id;
+      const customerId = req.user?.userId;
+      const { reason } = req.body;
+
+      const job = await prisma.job.findUnique({
+        where: { id: jobId },
+        include: { worker: true },
+      });
+      if (!job) {
+        return res.status(404).json({ success: false, message: 'Job not found' });
+      }
+      if (job.customerId !== customerId && req.user?.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Unauthorized: You are not the customer of this job' });
+      }
+      if (
+        job.status === JobStatus.COMPLETED ||
+        job.status === JobStatus.CLOSED ||
+        job.status === JobStatus.CANCELLED
+      ) {
+        return res.status(400).json({ success: false, message: 'This job can no longer be cancelled' });
+      }
+
+      const updatedJob = await prisma.job.update({
+        where: { id: jobId },
+        data: {
+          status: JobStatus.CANCELLED,
+          currentStep: 0,
+          timeline: {
+            create: {
+              status: reason ? `Job Cancelled — ${reason}` : 'Job Cancelled',
+            },
+          },
+        },
+        include: { customer: true, worker: true, timeline: true },
+      });
+
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`job_${jobId}`).emit('job_status_update', {
+          jobId,
+          status: updatedJob.status,
+          currentStep: updatedJob.currentStep,
+        });
+      }
+      if (updatedJob.workerId) {
+        await sendNotification(io, {
+          userId: updatedJob.workerId,
+          role: 'WORKER',
+          type: 'STATUS_CHANGE',
+          title: 'Job Cancelled',
+          message: `${updatedJob.customer?.name || 'The customer'} cancelled this job.`,
+          jobId: updatedJob.id,
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Job cancelled successfully',
+        job: updatedJob,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
+   * Accept an open job
+    * POST /api/jobs/:id/accept
    */
   async acceptJob(req: Request, res: Response, next: NextFunction) {
     try {
@@ -184,6 +421,26 @@ export const jobController = {
         return res.status(403).json({ success: false, message: 'Only active, KYC-verified workers can accept jobs' });
       }
 
+      const confirmLongDistance = Boolean(req.body?.confirmLongDistance);
+      if (
+        worker.serviceRadiusKm > 0 &&
+        worker.lastLat != null &&
+        worker.lastLng != null &&
+        job.lat != null &&
+        job.lng != null
+      ) {
+        const distanceKm = haversineDistanceKm(worker.lastLat, worker.lastLng, job.lat, job.lng);
+        if (distanceKm > worker.serviceRadiusKm && !confirmLongDistance) {
+          return res.status(400).json({
+            success: false,
+            requiresLongDistanceConfirm: true,
+            distanceKm,
+            serviceRadiusKm: worker.serviceRadiusKm,
+            message: `This order is ${distanceKm.toFixed(1)} km away, outside your ${worker.serviceRadiusKm} km coverage radius. Review route details before accepting.`,
+          });
+        }
+      }
+
       // Update Job status
       const updatedJob = await prisma.job.update({
         where: { id: jobId },
@@ -203,24 +460,23 @@ export const jobController = {
         }
       });
 
-      // Emit status notification to customer room
+      // Emit status notification to customer room & persist
       const io = req.app.get('io');
       if (io) {
-        if (updatedJob.customerId) {
-          io.to(`user_${updatedJob.customerId}`).emit('notification', {
-            id: `accepted-${updatedJob.id}-${Date.now()}`,
-            type: 'STATUS_CHANGE',
-            title: 'Job Accepted',
-            message: `${updatedJob.worker?.name || 'A professional'} has accepted your job request for ${updatedJob.categoryName}.`,
-            jobId: updatedJob.id,
-            createdAt: new Date()
-          });
-        }
-        // Broadcast state update to job room
         io.to(`job_${jobId}`).emit('job_status_update', {
           jobId,
           status: updatedJob.status,
           currentStep: updatedJob.currentStep
+        });
+      }
+      if (updatedJob.customerId) {
+        await sendNotification(io, {
+          userId: updatedJob.customerId,
+          role: 'CUSTOMER',
+          type: 'STATUS_CHANGE',
+          title: 'Job Accepted',
+          message: `${updatedJob.worker?.name || 'A professional'} has accepted your ${updatedJob.categoryName} request.`,
+          jobId: updatedJob.id,
         });
       }
 
@@ -301,32 +557,31 @@ export const jobController = {
         return updatedJob;
       });
 
-      // Emit status update notification to customer room
+      // Emit status update notification to customer room & persist
       const io = req.app.get('io');
       if (io) {
-        if (result.customerId) {
-          let msg = `Your job status is now: ${timelineStatus}`;
-          if (status === 'ON_THE_WAY') {
-            msg = `${result.worker?.name || 'Worker'} is en route to your location.`;
-          } else if (status === 'WORK_STARTED') {
-            msg = `Work has started on your job.`;
-          } else if (status === 'PENDING_CUSTOMER_CONFIRMATION') {
-            msg = `Worker completed work and requested confirmation. Tap to confirm.`;
-          }
-          io.to(`user_${result.customerId}`).emit('notification', {
-            id: `status-${status}-${result.id}-${Date.now()}`,
-            type: 'STATUS_CHANGE',
-            title: 'Job Update',
-            message: msg,
-            jobId: result.id,
-            createdAt: new Date()
-          });
-        }
-        // Broadcast state update to job room
         io.to(`job_${jobId}`).emit('job_status_update', {
           jobId,
           status: result.status,
           currentStep: result.currentStep
+        });
+      }
+      if (result.customerId) {
+        let msg = `Your job status is now: ${timelineStatus}`;
+        if (status === 'ON_THE_WAY') {
+          msg = `${result.worker?.name || 'Worker'} is en route to your location.`;
+        } else if (status === 'WORK_STARTED') {
+          msg = `${result.worker?.name || 'Worker'} has arrived and started work.`;
+        } else if (status === 'PENDING_CUSTOMER_CONFIRMATION') {
+          msg = `Worker completed work and requested confirmation. Tap to confirm.`;
+        }
+        await sendNotification(io, {
+          userId: result.customerId,
+          role: 'CUSTOMER',
+          type: 'STATUS_CHANGE',
+          title: 'Job Update',
+          message: msg,
+          jobId: result.id,
         });
       }
 
@@ -454,7 +709,7 @@ export const jobController = {
       }
 
       const result = await prisma.$transaction(async (tx) => {
-        // Mark job as COMPLETED
+        // Mark job as COMPLETED (worker will now send the final bill)
         const updatedJob = await tx.job.update({
           where: { id: jobId },
           data: {
@@ -471,24 +726,8 @@ export const jobController = {
           }
         });
 
-        // Credit Worker Wallet
+        // Increment completedJobs count (wallet is credited upon payment verification)
         if (job.workerId) {
-          const payoutAmount = job.price || 400.0;
-
-          await tx.wallet.update({
-            where: { workerId: job.workerId },
-            data: {
-              balance: { increment: payoutAmount },
-              transactions: {
-                create: {
-                  amount: payoutAmount,
-                  type: 'CREDIT',
-                  description: `Customer confirmed completion for Job ${job.id}`
-                }
-              }
-            }
-          });
-
           await tx.worker.update({
             where: { id: job.workerId },
             data: { completedJobs: { increment: 1 } }
@@ -498,30 +737,29 @@ export const jobController = {
         return updatedJob;
       });
 
-      // Emit status confirmation notification to worker room
+      // Notify worker so they can send the final bill after completion
       const io = req.app.get('io');
       if (io) {
         if (result.workerId) {
-          // 'customer_confirmed' triggers the worker app to open the billing screen
           io.to(`user_${result.workerId}`).emit('customer_confirmed', {
             jobId: result.id,
-            message: `Customer confirmed completion. Please submit the final bill.`,
-          });
-          // Also send a visible notification
-          io.to(`user_${result.workerId}`).emit('notification', {
-            id: `confirmed-${result.id}-${Date.now()}`,
-            type: 'STATUS_CHANGE',
-            title: 'Job Confirmed — Submit Bill',
-            message: `Customer confirmed the work. Open the billing screen to submit charges.`,
-            jobId: result.id,
-            createdAt: new Date()
+            message: `Customer confirmed completion. Please send the final bill.`,
           });
         }
-        // Broadcast state update to job room
         io.to(`job_${jobId}`).emit('job_status_update', {
           jobId,
           status: result.status,
           currentStep: result.currentStep
+        });
+      }
+      if (result.workerId) {
+        await sendNotification(io, {
+          userId: result.workerId,
+          role: 'WORKER',
+          type: 'STATUS_CHANGE',
+          title: 'Job Completed — Send Final Bill',
+          message: `Customer confirmed the work is completed. Send the final bill to collect payment.`,
+          jobId: result.id,
         });
       }
 
@@ -630,21 +868,70 @@ export const jobController = {
         return res.status(403).json({ success: false, message: 'Unauthorized' });
       }
 
-      const updatedJob = await prisma.job.update({
-        where: { id: jobId },
-        data: {
-          status: JobStatus.CLOSED,
-          currentStep: 5,
-          timeline: {
-            create: {
-              status: 'Payment Received — Job Closed'
+      const existingCompleted = await prisma.payment.findFirst({
+        where: { jobId, status: 'COMPLETED' },
+      });
+
+      const updatedJob = await prisma.$transaction(async (tx) => {
+        const closedJob = await tx.job.update({
+          where: { id: jobId },
+          data: {
+            status: JobStatus.CLOSED,
+            currentStep: 5,
+            timeline: {
+              create: {
+                status: 'Payment Received — Job Closed'
+              }
             }
+          },
+          include: {
+            customer: true,
+            worker: true
           }
-        },
-        include: {
-          customer: true,
-          worker: true
+        });
+
+        if (!existingCompleted && (closedJob.price || 0) > 0) {
+          const amount = closedJob.price || 0;
+          const txnId = `cash_confirm_${Date.now()}`;
+          await tx.payment.create({
+            data: {
+              jobId,
+              amount,
+              method: closedJob.paymentMethod || 'Cash',
+              status: 'COMPLETED',
+              transactionId: txnId,
+            },
+          });
+          if (closedJob.workerId) {
+            const workerShare = Math.max(amount - config.platformFeeFlat, 0);
+            await tx.wallet.upsert({
+              where: { workerId: closedJob.workerId },
+              update: {
+                balance: { increment: workerShare },
+                transactions: {
+                  create: {
+                    amount: workerShare,
+                    type: 'CREDIT',
+                    description: `${closedJob.categoryName} (${closedJob.paymentMethod || 'Cash'}) confirmed`,
+                  },
+                },
+              },
+              create: {
+                workerId: closedJob.workerId,
+                balance: workerShare,
+                transactions: {
+                  create: {
+                    amount: workerShare,
+                    type: 'CREDIT',
+                    description: `${closedJob.categoryName} (${closedJob.paymentMethod || 'Cash'}) confirmed`,
+                  },
+                },
+              },
+            });
+          }
         }
+
+        return closedJob;
       });
 
       // Emit socket event to notify customer
@@ -668,6 +955,16 @@ export const jobController = {
           jobId,
           status: updatedJob.status,
           currentStep: updatedJob.currentStep
+        });
+      }
+      if (updatedJob.customerId) {
+        await sendNotification(io, {
+          userId: updatedJob.customerId,
+          role: 'CUSTOMER',
+          type: 'STATUS_CHANGE',
+          title: 'Payment Confirmed',
+          message: `₹${updatedJob.price || 0} confirmed for ${updatedJob.categoryName}.`,
+          jobId,
         });
       }
 

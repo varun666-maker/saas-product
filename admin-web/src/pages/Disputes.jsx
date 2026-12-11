@@ -1,11 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   AlertOctagon, 
-  MessageSquare, 
-  RefreshCcw, 
-  ShieldAlert, 
   CheckCircle2, 
-  UserX,
   ArrowRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -41,7 +37,7 @@ export default function Disputes() {
       }
     } catch (error) {
       console.error('Error fetching disputes:', error);
-      toast.error('Error fetching disputes from backend');
+      toast.error(error.response?.data?.message || 'Error fetching disputes from backend');
     } finally {
       setIsLoading(false);
     }
@@ -71,7 +67,7 @@ export default function Disputes() {
       }
     } catch (error) {
       console.error('Error resolving dispute:', error);
-      toast.error('Error resolving dispute');
+      toast.error(error.response?.data?.message || 'Error resolving dispute');
     }
   };
 
@@ -166,45 +162,8 @@ export default function Disputes() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-         <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col gap-4">
-           <h4 className="font-bold text-gray-800 flex items-center gap-2">
-             <RefreshCcw size={18} className="text-blue-600" /> Resolution Tools
-           </h4>
-           <div className="grid grid-cols-2 gap-3">
-              <button 
-                onClick={() => toast.success('Select a dispute to Take Action first')}
-                className="p-3 bg-gray-50 hover:bg-blue-50 text-blue-600 rounded-xl border border-transparent hover:border-blue-100 active:scale-95 transition-all flex flex-col items-center gap-2">
-                 <RefreshCcw size={20} />
-                 <span className="text-xs font-bold">Issue Refund</span>
-              </button>
-              <button 
-                onClick={() => toast.success('Select a dispute to Take Action first')}
-                className="p-3 bg-gray-50 hover:bg-orange-50 text-orange-600 rounded-xl border border-transparent hover:border-orange-100 active:scale-95 transition-all flex flex-col items-center gap-2">
-                 <UserX size={20} />
-                 <span className="text-xs font-bold">Block Worker</span>
-              </button>
-           </div>
-         </div>
-         <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col gap-4">
-           <h4 className="font-bold text-gray-800 flex items-center gap-2">
-             <MessageSquare size={18} className="text-green-600" /> Support Stats
-           </h4>
-           <div className="flex items-center gap-6">
-              <div className="flex-1 text-center">
-                <p className="text-xs text-gray-400 font-bold uppercase mb-1">Avg Resolution</p>
-                <p className="text-xl font-black text-gray-900">4.5 hrs</p>
-              </div>
-              <div className="w-px h-10 bg-gray-100"></div>
-              <div className="flex-1 text-center">
-                <p className="text-xs text-gray-400 font-bold uppercase mb-1">Satisfaction</p>
-                <p className="text-xl font-black text-gray-900">92%</p>
-              </div>
-           </div>
-         </div>
-      </div>
-
       <DisputeActionModal 
+        key={selectedDispute?.id || 'none'}
         isOpen={isActionModalOpen} 
         onClose={() => setIsActionModalOpen(false)} 
         dispute={selectedDispute} 

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, Ban, History, ShieldEllipsis, User } from 'lucide-react';
+import { Search, Filter, User } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Badge from '../components/Badge';
 import api from '../services/api';
 
 export default function Customers() {
@@ -20,7 +19,7 @@ export default function Customers() {
       }
     } catch (error) {
       console.error('Error fetching customers:', error);
-      toast.error('Error fetching customers from the backend');
+      toast.error(error.response?.data?.message || 'Error fetching customers from the backend');
     } finally {
       setIsLoading(false);
     }
@@ -29,12 +28,6 @@ export default function Customers() {
   useEffect(() => {
     fetchCustomers();
   }, []);
-
-  const handleBlockCustomer = (id, name) => {
-    // Backend doesn't support blocking yet, so we'll simulate it in toast and UI
-    setCustomers(prev => prev.map(c => c.id === id ? { ...c, status: 'Blocked' } : c));
-    toast.error(`Customer ${name} has been temporarily blocked`);
-  };
 
   const filteredCustomers = customers.filter(c => 
     c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -99,14 +92,12 @@ export default function Customers() {
                   <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Rating</th>
                   <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Jobs Booked</th>
                   <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Joined On</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filteredCustomers.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="text-center py-12 text-gray-400 font-medium">No customers found.</td>
+                  <td colSpan="4" className="text-center py-12 text-gray-400 font-medium">No customers found.</td>
                   </tr>
                 ) : filteredCustomers.map((customer) => (
                   <tr key={customer.id} className="hover:bg-gray-50/50 transition-colors">
@@ -137,32 +128,6 @@ export default function Customers() {
                     </td>
                     <td className="px-6 py-4 text-xs text-gray-600 whitespace-nowrap">
                       {new Date(customer.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge variant={customer.status === 'Blocked' ? 'danger' : 'success'}>
-                        {customer.status === 'Blocked' ? 'Blocked' : 'Active'}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-1 sm:gap-2">
-                        <button 
-                          onClick={() => toast(`Opening history for ${customer.name}`)}
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 active:scale-95 rounded-lg transition-all" title="Booking History">
-                          <History size={18} />
-                        </button>
-                        <button 
-                          onClick={() => toast('No active disputes', { icon: '🛡️' })}
-                          className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 active:scale-95 rounded-lg transition-all" title="Resolve Dispute">
-                          <ShieldEllipsis size={18} />
-                        </button>
-                        {customer.status !== 'Blocked' && (
-                          <button 
-                            onClick={() => handleBlockCustomer(customer.id, customer.name)}
-                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 active:scale-95 rounded-lg transition-all" title="Block User">
-                            <Ban size={18} />
-                          </button>
-                        )}
-                      </div>
                     </td>
                   </tr>
                 ))}

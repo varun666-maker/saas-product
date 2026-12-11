@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ImageBackground, TouchableOpacity, Animated } from 'react-native';
+import { View, Image, ImageBackground, TouchableOpacity, Animated } from 'react-native';
 import { Text } from 'react-native-paper';
 import { ShieldCheck, ArrowRight, Zap, TrendingUp } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -36,13 +36,16 @@ export default function Welcome() {
           style={styles.gradient}
         >
           <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+            <View style={{ backgroundColor: '#FFF', alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, marginBottom: 16 }}>
+              <Image source={require('../../assets/service-connect-logo.png')} style={{ width: 130, height: 42 }} resizeMode="contain" />
+            </View>
             <View style={styles.taglineBox}>
               <TrendingUp size={14} color="#10B981" />
-              <Text style={styles.tagline}>EMPOWERING 20,000+ PROFESSIONALS</Text>
+              <Text style={styles.tagline}>SERVICE CONNECT PRO NETWORK</Text>
             </View>
 
-            <Text style={styles.title}>Master Your Craft.{"\n"}Grow Your Income.</Text>
-            <Text style={styles.subtitle}>Turn your expert skills into a thriving business, supported by the city's #1 trusted service network.</Text>
+            <Text style={styles.title}>Your Craft Deserves{"\n"}Reliable Income.</Text>
+            <Text style={styles.subtitle}>Zero lead fees, instant AI earnings previews, and direct payouts — built so skilled professionals thrive.</Text>
 
             <View style={styles.featureRow}>
               <View style={styles.featureItem}>

@@ -199,7 +199,7 @@ export default function WorkerOTP() {
 
             <Button
               title="Verify & Continue"
-              onPress={verifyOTP}
+              onPress={() => verifyOTP()}
               disabled={!isComplete}
               loading={isLoading}
               icon={ArrowRight}

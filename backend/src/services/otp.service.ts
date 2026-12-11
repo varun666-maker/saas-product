@@ -29,10 +29,10 @@ export const otpService = {
    */
   sendSimulatedOtp(phone: string, code: string): void {
     console.log('\n┌──────────────────────────────────────────────┐');
-    console.log(`│               HOMESERV SMS GATEWAY           │`);
+    console.log(`│             SERVICE CONNECT SMS GATEWAY        │`);
     console.log(`├──────────────────────────────────────────────┤`);
     console.log(`│  To: ${phone.padEnd(38)} │`);
-    console.log(`│  Message: Your HomeServ verification code    │`);
+    console.log(`│  Message: Your Service Connect code          │`);
     console.log(`│           is: ${code.padEnd(23)} │`);
     console.log(`│  Expires in: 5 minutes                       │`);
     console.log('└──────────────────────────────────────────────┘\n');
@@ -57,7 +57,7 @@ export const otpService = {
         const params = new URLSearchParams();
         params.append('To', phone);
         params.append('From', twilioPhone);
-        params.append('Body', `Your HomeServ verification code is: ${code}`);
+        params.append('Body', `Your Service Connect verification code is: ${code}`);
 
         const response = await fetch(url, {
           method: 'POST',

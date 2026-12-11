@@ -50,7 +50,7 @@ export default function Login() {
           </div>
           <div className="flex items-center justify-center gap-1.5 mb-1.5">
             <Sparkles size={16} className="text-blue-400" />
-            <h1 className="text-2xl font-black text-white tracking-tight">HomeServ Admin</h1>
+            <h1 className="text-2xl font-black text-white tracking-tight">Service Connect Admin</h1>
           </div>
           <p className="text-gray-400 text-sm font-medium">Operations & Verification Portal</p>
         </div>

@@ -27,6 +27,7 @@ import api from '../services/api';
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const fetchStats = async () => {
     try {
@@ -34,12 +35,13 @@ export default function Dashboard() {
       const response = await api.get('/admin/stats');
       if (response.success) {
         setStats(response.stats);
+        setLoadError('');
       } else {
-        toast.error('Failed to load dashboard metrics');
+        setLoadError(response.message || 'Failed to load dashboard metrics');
       }
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);
-      toast.error('Error loading dashboard statistics');
+      setLoadError(error.response?.data?.message || 'Error loading dashboard statistics');
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +55,7 @@ export default function Dashboard() {
     toast.success(`Chart data updated to ${e.target.value === '7d' ? 'Last 7 Days' : 'Last 30 Days'}`);
   };
 
-  if (isLoading || !stats) {
+  if (isLoading) {
     return (
       <div className="flex flex-col gap-8 pb-8">
         <div>
@@ -62,6 +64,21 @@ export default function Dashboard() {
         </div>
         <div className="flex items-center justify-center py-24 bg-white rounded-3xl border border-gray-100 shadow-sm">
           <span className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></span>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !stats) {
+    return (
+      <div className="flex flex-col gap-6 pb-8">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">Operational Dashboard</h2>
+          <p className="text-gray-500 text-sm">Real-time overview of your marketplace performance.</p>
+        </div>
+        <div className="bg-white rounded-3xl border border-red-100 p-8 text-center shadow-sm">
+          <p className="text-sm text-red-600 mb-4">{loadError || 'Dashboard metrics are unavailable.'}</p>
+          <button onClick={fetchStats} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold">Retry</button>
         </div>
       </div>
     );

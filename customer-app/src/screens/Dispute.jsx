@@ -82,7 +82,7 @@ export default function Dispute() {
                 <ShieldAlert size={32} color="#FFF" />
               </View>
               <View>
-                <Text style={styles.supportHeroTitle}>SafeHome Guarantee</Text>
+                <Text style={styles.supportHeroTitle}>Service Connect Guarantee</Text>
                 <Text style={styles.supportHeroSub}>Your satisfaction is our priority.</Text>
               </View>
             </View>

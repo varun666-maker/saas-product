@@ -1,15 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Text, Surface, Divider, Modal, Portal, ActivityIndicator } from 'react-native-paper';
 import { Store, MapPin, ShieldCheck, Tag, Navigation, Phone, ExternalLink, Zap, ChevronRight } from 'lucide-react-native';
-import Svg, { Path, Circle, Line, Rect } from 'react-native-svg';
+import * as Location from 'expo-location';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import LiveMapView from '../components/LiveMapView';
 import api from '../services/api';
 import { MOCK_PARTNER_STORES } from '../data/mockData';
 import styles from './PartnerStores.styles';
 
 function MaterialStoreCard({ store, onNavigate }) {
+  const handleCall = () => {
+    if (store.phone) {
+      Linking.openURL(`tel:${store.phone}`).catch(() => {});
+    } else {
+      Alert.alert('Store Contact', `${store.name} does not have a public phone number listed.`);
+    }
+  };
+
   return (
     <Surface style={styles.premiumStoreCard} elevation={2}>
       <View style={styles.cardHeaderRow}>
@@ -20,13 +29,16 @@ function MaterialStoreCard({ store, onNavigate }) {
           <Text style={styles.storeNameText}>{store.name}</Text>
           <View style={styles.locationTag}>
             <MapPin size={12} color="#64748B" />
-            <Text style={styles.locationLabel}>{store.distance || '1.2 km'} away • Bandra West</Text>
+            <Text style={styles.locationLabel} numberOfLines={1}>
+              {store.distance || 'Nearby'} • {store.address || 'Local Area'}
+            </Text>
           </View>
         </View>
-        <View style={styles.benefitBadge}>
-          <Text style={styles.benefitValue}>{store.discount || '10%'}</Text>
-          <Text style={styles.benefitLabel}>OFF</Text>
-        </View>
+        {store.discount ? (
+          <View style={styles.benefitBadge}>
+            <Text style={styles.benefitValue}>{store.discount}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.categoryRow}>
@@ -36,14 +48,14 @@ function MaterialStoreCard({ store, onNavigate }) {
         </View>
         <View style={styles.verifiedProBadge}>
           <ShieldCheck size={12} color="#059669" />
-          <Text style={styles.verifiedProText}>SafeHome Partner</Text>
+          <Text style={styles.verifiedProText}>{store.isPartner ? 'Service Connect Partner' : 'Nearby Store (OSM)'}</Text>
         </View>
       </View>
 
       <Divider style={styles.cardDividerPremium} />
 
       <View style={styles.actionRowContainer}>
-        <TouchableOpacity style={styles.callStoreBtn}>
+        <TouchableOpacity style={styles.callStoreBtn} onPress={handleCall}>
           <Phone size={16} color="#475569" />
         </TouchableOpacity>
         <TouchableOpacity 
@@ -64,21 +76,35 @@ export default function PartnerStores() {
   const [loading, setLoading] = useState(true);
   const [showMap, setShowMap] = useState(false);
   const [selectedStore, setSelectedStore] = useState(null);
+  const [workerCoords, setWorkerCoords] = useState({ lat: 12.2958, lng: 76.6394 });
 
   useEffect(() => {
     const fetchStores = async () => {
       try {
         setLoading(true);
-        const response = await api.get('/workers/suppliers');
+        let lat = 12.2958;
+        let lng = 76.6394;
+        try {
+          const { status } = await Location.requestForegroundPermissionsAsync();
+          if (status === 'granted') {
+            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            lat = pos.coords.latitude;
+            lng = pos.coords.longitude;
+            setWorkerCoords({ lat, lng });
+          }
+        } catch (locErr) {
+          console.warn('[PartnerStores] Location fallback:', locErr?.message);
+        }
+
+        const response = await api.get(`/workers/nearby-stores?lat=${lat}&lng=${lng}`);
         const data = response.data || response;
-        const success = response.success || response.data?.success;
-        if (success && data.suppliers) {
-          setStores(data.suppliers);
+        if (data?.success && Array.isArray(data.stores) && data.stores.length > 0) {
+          setStores(data.stores);
         } else {
           setStores(MOCK_PARTNER_STORES);
         }
       } catch (err) {
-        console.error('[PartnerStores] Error fetching suppliers:', err);
+        console.error('[PartnerStores] Error fetching nearby stores:', err);
         setStores(MOCK_PARTNER_STORES);
       } finally {
         setLoading(false);
@@ -93,43 +119,7 @@ export default function PartnerStores() {
   };
 
   const renderMapModal = () => {
-    const animatedValue = useRef(new Animated.Value(0)).current;
-
-    useEffect(() => {
-      let animation;
-      if (showMap) {
-        animatedValue.setValue(0);
-        animation = Animated.loop(
-          Animated.timing(animatedValue, {
-            toValue: 1,
-            duration: 6000,
-            useNativeDriver: false,
-          })
-        );
-        animation.start();
-      } else {
-        animatedValue.setValue(0);
-      }
-      return () => {
-        if (animation) animation.stop();
-      };
-    }, [showMap]);
-
     if (!showMap || !selectedStore) return null;
-
-    const svgWidth = 320;
-    const svgHeight = 280;
-    const pathD = "M 40 220 Q 120 200 120 120 T 280 60";
-
-    const translateX = animatedValue.interpolate({
-      inputRange: [0, 0.25, 0.5, 0.75, 1],
-      outputRange: [40, 100, 120, 200, 280]
-    });
-
-    const translateY = animatedValue.interpolate({
-      inputRange: [0, 0.25, 0.5, 0.75, 1],
-      outputRange: [220, 190, 120, 80, 60]
-    });
 
     return (
       <Portal>
@@ -139,78 +129,21 @@ export default function PartnerStores() {
           contentContainerStyle={localStyles.mapModalContainer}
         >
           <Surface style={localStyles.mapCard} elevation={5}>
-            <Text style={localStyles.mapTitle}>Navigate to Store</Text>
-            <Text style={localStyles.mapSub}>Route to {selectedStore.name} ({selectedStore.distance || '1.2 km'} away)</Text>
-            
-            <View style={localStyles.mapCanvasBox}>
-              <View style={{ width: svgWidth, height: svgHeight, position: 'relative' }}>
-                <Svg width={svgWidth} height={svgHeight} viewBox={`0 0 ${svgWidth} ${svgHeight}`}>
-                  <Line x1="0" y1="50" x2="320" y2="50" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="0" y1="100" x2="320" y2="100" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="0" y1="150" x2="320" y2="150" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="0" y1="200" x2="320" y2="200" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="80" y1="0" x2="80" y2="280" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="160" y1="0" x2="160" y2="280" stroke="#E2E8F0" strokeWidth="1" />
-                  <Line x1="240" y1="0" x2="240" y2="280" stroke="#E2E8F0" strokeWidth="1" />
+            <Text style={localStyles.mapTitle}>{selectedStore.name}</Text>
+            <Text style={localStyles.mapSub}>{selectedStore.distance || 'Nearby'} • {selectedStore.address || 'Material Store'}</Text>
 
-                  <Rect x="20" y="20" width="50" height="50" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                  <Rect x="150" y="30" width="80" height="40" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                  <Rect x="180" y="150" width="100" height="80" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-                  <Rect x="20" y="120" width="70" height="60" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
-
-                  <Path
-                    d={pathD}
-                    fill="none"
-                    stroke="#CBD5E1"
-                    strokeWidth="14"
-                    strokeLinecap="round"
-                  />
-                  <Path
-                    d={pathD}
-                    fill="none"
-                    stroke="#2563EB"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                    strokeDasharray="4 4"
-                  />
-
-                  <Circle cx="40" cy="220" r="10" fill="#EF4444" />
-                  <Circle cx="40" cy="220" r="4" fill="#FFF" />
-
-                  <Circle cx="280" cy="60" r="12" fill="#10B981" />
-                  <Circle cx="280" cy="60" r="5" fill="#FFF" />
-                </Svg>
-
-                <Animated.View
-                  style={[
-                    localStyles.workerPointer,
-                    {
-                      left: translateX,
-                      top: translateY,
-                      marginLeft: -10,
-                      marginTop: -10,
-                    }
-                  ]}
-                >
-                  <View style={localStyles.workerPointerDot} />
-                  <View style={localStyles.workerPointerRing} />
-                </Animated.View>
-              </View>
-            </View>
-            
-            <View style={localStyles.mapMetricsRow}>
-              <View style={localStyles.mapMetricItem}>
-                <Text style={localStyles.mapMetricLabel}>DISTANCE</Text>
-                <Text style={localStyles.mapMetricValue}>{selectedStore.distance || '1.2 km'}</Text>
-              </View>
-              <View style={localStyles.mapMetricItem}>
-                <Text style={localStyles.mapMetricLabel}>EST. TIME</Text>
-                <Text style={localStyles.mapMetricValue}>5 mins</Text>
-              </View>
-              <View style={localStyles.mapMetricItem}>
-                <Text style={localStyles.mapMetricLabel}>DISCOUNT</Text>
-                <Text style={[localStyles.mapMetricValue, { color: '#2563EB' }]}>{selectedStore.discount || '15% OFF'}</Text>
-              </View>
+            <View style={{ width: '100%' }}>
+              <LiveMapView
+                origin={workerCoords}
+                destination={{
+                  lat: selectedStore.lat ?? workerCoords.lat + 0.008,
+                  lng: selectedStore.lng ?? workerCoords.lng + 0.008,
+                }}
+                originLabel="Your Location"
+                destinationLabel={selectedStore.name}
+                distanceKm={selectedStore.distanceKm ?? null}
+                height={250}
+              />
             </View>
 
             <TouchableOpacity style={localStyles.closeMapBtn} onPress={() => setShowMap(false)}>
@@ -235,8 +168,8 @@ export default function PartnerStores() {
               <Zap size={12} color="#F59E0B" fill="#F59E0B" />
               <Text style={styles.savingsText}>SAVE ON EVERY JOB</Text>
             </View>
-            <Text style={styles.heroTitleMain}>Partner Supply Network</Text>
-            <Text style={styles.heroSubMain}>Exclusive discounts and priority stock for SafeHome Professionals.</Text>
+            <Text style={styles.heroTitleMain}>Nearby Supply Network</Text>
+            <Text style={styles.heroSubMain}>Real-time hardware & plumbing stores near your GPS for Service Connect Pros.</Text>
           </View>
           <View style={styles.heroStatsRow}>
             <View style={styles.heroStatItem}>

@@ -76,12 +76,21 @@ export default function WorkerWallet() {
           text: "Withdraw", 
           onPress: async () => {
             try {
-              // Simulating withdrawal by subtracting balance or displaying success
-              Alert.alert("Success", `Payout request of ₹${wallet.balance.toLocaleString()} submitted. It will reflect in your account shortly.`);
-              // Trigger a refresh after withdrawal mock
+              const res = await api.post('/workers/wallet/withdraw', {
+                amount: wallet.balance,
+                payoutMethod: 'Razorpay UPI Payout',
+              });
+              const data = res.data || res;
+              if (data?.success && data.wallet) {
+                setWallet(data.wallet);
+              }
+              Alert.alert(
+                "Payout Processed",
+                `₹${wallet.balance.toLocaleString()} sent via Razorpay Test Payout (Ref: ${data?.payoutRef || 'confirmed'}).`
+              );
               fetchWalletData();
             } catch (err) {
-              Alert.alert("Error", "Withdrawal failed. Please try again.");
+              Alert.alert("Error", err?.response?.data?.message || "Withdrawal failed. Please try again.");
             }
           } 
         }
@@ -164,7 +173,7 @@ export default function WorkerWallet() {
 
         <Surface style={styles.settlementBanner} elevation={0}>
           <ShieldCheck size={20} color="#059669" />
-          <Text style={styles.settlementText}>Your payments are secured by SafeHome Instant Settlement Engine</Text>
+          <Text style={styles.settlementText}>Your payments are secured by Service Connect Instant Settlement Engine</Text>
         </Surface>
 
       </ScrollView>

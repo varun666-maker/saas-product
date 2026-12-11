@@ -1,6 +1,8 @@
 import React from 'react';
 import { X, Check, Slash } from 'lucide-react';
 
+const API_ORIGIN = new URL(import.meta.env.VITE_API_BASE_URL || '/api', window.location.origin).origin;
+
 export default function WorkerKYCReviewModal({ worker, isOpen, onClose, onApprove, onReject }) {
   if (!isOpen || !worker) return null;
 
@@ -36,14 +38,14 @@ export default function WorkerKYCReviewModal({ worker, isOpen, onClose, onApprov
                 {worker.kycDoc?.documentUrl ? (
                   <div className="w-full h-full relative">
                     <img 
-                      src={`http://localhost:5000${worker.kycDoc.documentUrl}`} 
+                      src={`${API_ORIGIN}${worker.kycDoc.documentUrl}`}
                       alt="ID Document" 
                       className="w-full h-full object-contain"
                     />
                     <div className="absolute bottom-2 left-2 right-2 bg-black/60 backdrop-blur-sm p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity flex justify-between items-center text-white text-xs">
                       <span>Type: {worker.kycDoc.documentType}</span>
                       <a 
-                        href={`http://localhost:5000${worker.kycDoc.documentUrl}`} 
+                        href={`${API_ORIGIN}${worker.kycDoc.documentUrl}`}
                         target="_blank" 
                         rel="noreferrer"
                         className="text-blue-300 underline"
@@ -67,7 +69,7 @@ export default function WorkerKYCReviewModal({ worker, isOpen, onClose, onApprov
               <div className="aspect-[1/1] bg-gray-100 rounded-full border-2 border-dashed border-gray-200 mx-auto max-w-[280px] flex items-center justify-center overflow-hidden relative">
                 {worker.profilePic ? (
                   <img 
-                    src={`http://localhost:5000${worker.profilePic}`} 
+                    src={`${API_ORIGIN}${worker.profilePic}`}
                     alt="Selfie Profile" 
                     className="w-full h-full object-cover"
                   />

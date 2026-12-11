@@ -43,7 +43,7 @@ const MENU_SECTIONS = [
       { icon: MessageCircle, label: 'Send Feedback', color: '#10B981', bg: '#ECFDF5' },
       { icon: Shield, label: 'Privacy Policy', color: '#64748B', bg: '#F8FAFC' },
       { icon: FileText, label: 'Terms of Service', color: '#64748B', bg: '#F8FAFC' },
-      { icon: Info, label: 'About SkillConnect', color: '#64748B', bg: '#F8FAFC' },
+      { icon: Info, label: 'About Service Connect', color: '#64748B', bg: '#F8FAFC' },
     ],
   },
 ];
@@ -163,7 +163,7 @@ export default function AppDrawer() {
             <Text style={styles.logoutText}>Log Out</Text>
           </TouchableOpacity>
 
-          <Text style={styles.versionText}>SkillConnect v1.0.0</Text>
+          <Text style={styles.versionText}>Service Connect v1.0.0</Text>
         </ScrollView>
       </Animated.View>
     </View>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Store, Percent, Phone, MapPin, Box, Edit2, Trash2, Power } from 'lucide-react';
+import { Plus, Store, Percent, Phone, MapPin, Box } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Badge from '../components/Badge';
 import AddSupplierModal from '../components/modals/AddSupplierModal';
@@ -21,7 +21,7 @@ export default function Suppliers() {
       }
     } catch (error) {
       console.error('Error fetching suppliers:', error);
-      toast.error('Error connecting to the server');
+      toast.error(error.response?.data?.message || 'Error connecting to the server');
     } finally {
       setIsLoading(false);
     }
@@ -31,25 +31,14 @@ export default function Suppliers() {
     fetchSuppliers();
   }, []);
 
-  const handleToggleStatus = (id) => {
-    // Status toggle is simulated in local UI state for visual feedback
-    setSuppliers(prev => prev.map(s => {
-      if (s.id === id) {
-        const newStatus = s.status === 'Active' ? 'Inactive' : 'Active';
-        toast.success(`Supplier status updated`);
-        return { ...s, status: newStatus };
-      }
-      return s;
-    }));
-  };
-
   const handleAddSupplier = async (newSupplier) => {
     try {
       const payload = {
         name: newSupplier.name,
         category: newSupplier.category,
-        distance: newSupplier.address, // Mapping address to distance field in DB
-        discount: `${newSupplier.discount}% OFF`, // Format discount as string
+        address: newSupplier.address,
+        phone: newSupplier.contact,
+        discount: `${newSupplier.discount}% OFF`,
       };
       
       const response = await api.post('/admin/suppliers', payload);
@@ -61,7 +50,7 @@ export default function Suppliers() {
       }
     } catch (error) {
       console.error('Error adding supplier:', error);
-      toast.error('Error adding supplier');
+      toast.error(error.response?.data?.message || 'Error adding supplier');
     }
   };
 
@@ -103,9 +92,7 @@ export default function Suppliers() {
                 <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center">
                   <Store size={24} />
                 </div>
-                <Badge variant={supplier.status === 'Inactive' ? 'danger' : 'success'}>
-                  {supplier.status === 'Inactive' ? 'Inactive' : 'Active'}
-                </Badge>
+                <Badge variant="success">Partner</Badge>
               </div>
               
               <div>
@@ -116,11 +103,11 @@ export default function Suppliers() {
               <div className="space-y-2 py-2 border-y border-gray-50">
                 <div className="flex items-center gap-2 text-gray-500">
                   <MapPin size={14} className="flex-shrink-0" />
-                  <span className="text-xs truncate">{supplier.distance}</span>
+                  <span className="text-xs truncate">{supplier.address || supplier.distance}</span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <Phone size={14} className="flex-shrink-0" />
-                  <span className="text-xs">+91 99001 12233</span>
+                  <span className="text-xs">{supplier.phone || '—'}</span>
                 </div>
               </div>
 
@@ -131,22 +118,12 @@ export default function Suppliers() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 mt-auto">
+              <div className="mt-auto">
+
                 <button 
-                  onClick={() => toast('Edit panel opened', { icon: '✏️' })}
-                  className="p-2 bg-gray-50 text-gray-400 hover:text-blue-600 hover:bg-blue-50 active:scale-95 rounded-xl transition-all flex items-center justify-center" title="Edit">
-                  <Edit2 size={16} />
-                </button>
-                <button 
-                  onClick={() => toast('Package builder launched', { icon: '📦' })}
+                  onClick={() => toast('Material bundles are not available yet')}
                   className="p-2 bg-gray-50 text-gray-400 hover:text-orange-600 hover:bg-orange-50 active:scale-95 rounded-xl transition-all flex items-center justify-center" title="Bundle Package">
                   <Box size={16} />
-                </button>
-                <button 
-                  onClick={() => handleToggleStatus(supplier.id)}
-                  className={`p-2 bg-gray-50 text-gray-400 active:scale-95 rounded-xl transition-all flex items-center justify-center ${supplier.status === 'Inactive' ? 'hover:text-green-600 hover:bg-green-50' : 'hover:text-red-600 hover:bg-red-50'}`} 
-                  title={supplier.status === 'Inactive' ? 'Activate' : 'Deactivate'}>
-                  <Power size={16} />
                 </button>
               </div>
             </div>

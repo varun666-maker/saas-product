@@ -6,9 +6,10 @@ import {
 } from 'lucide-react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import { markAllRead, markAsRead, clearNotifications } from '../store/notificationSlice';
+import { markAllRead, markAsRead, clearNotifications, setNotifications } from '../store/notificationSlice';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
+import api from '../services/api';
 import styles from './Notifications.styles';
 
 function timeAgo(dateString) {
@@ -83,16 +84,30 @@ export default function Notifications() {
   const slideAnim = useRef(new Animated.Value(20)).current;
 
   useEffect(() => {
-    dispatch(markAllRead());
+    const syncNotifications = async () => {
+      try {
+        const res = await api.get('/notifications');
+        const data = res.data || res;
+        if (data?.success && Array.isArray(data.notifications)) {
+          dispatch(setNotifications(data.notifications));
+        }
+        await api.post('/notifications/read-all');
+      } catch (e) {}
+      dispatch(markAllRead());
+    };
+    syncNotifications();
+    const unsubscribe = navigation.addListener('focus', syncNotifications);
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
       Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 10, useNativeDriver: true }),
     ]).start();
-  }, [dispatch]);
+    return unsubscribe;
+  }, [dispatch, navigation]);
 
-  const handleNotificationPress = (item) => {
+  const handleNotificationPress = async (item) => {
     dispatch(markAsRead(item.id));
-    
+    api.patch(`/notifications/${item.id}/read`).catch(() => {});
+
     if (item.type === 'CHAT') {
       navigation.navigate('Chat', {
         jobId: item.jobId,
@@ -110,8 +125,9 @@ export default function Notifications() {
     }
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     dispatch(clearNotifications());
+    api.delete('/notifications').catch(() => {});
   };
 
   return (
