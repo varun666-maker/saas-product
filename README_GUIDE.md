@@ -1,4 +1,4 @@
-# HomeServ SaaS Gig-Marketplace Run Guide
+# Service Connect Gig-Marketplace Run Guide
 
 This guide describes how to run and test all components of the HomeServ application locally.
 
